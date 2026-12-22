@@ -1,0 +1,1112 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>SIMFLATTC</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Simflat">
+<meta name="theme-color" content="#b4b9bd">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#b4b9bd;font:13px/1.4 system-ui,sans-serif;color:#222}
+#hud{position:fixed;left:0;right:0;bottom:18px;text-align:center;pointer-events:none}
+#spd{font-size:44px;font-weight:600}#g{font-size:22px;margin-left:10px}
+#bar{width:260px;height:6px;margin:6px auto;background:#0003;border-radius:3px;overflow:hidden}
+#rpm{height:100%;width:0;background:#333}
+#help{position:fixed;top:10px;left:12px;opacity:.7}
+#mph{font-size:26px;font-weight:600}#mphw{margin-left:14px}#tcs{font-size:13px;font-weight:600;margin-left:8px;color:#c0392b}#mode{font-size:13px;font-weight:600;margin-left:10px;opacity:.65}
+#note{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);font:600 13px system-ui,sans-serif;color:#222;background:rgba(255,255,255,.7);padding:5px 12px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:5}
+#credit{position:fixed;top:30px;left:12px;font-size:10px;opacity:.45;pointer-events:none}
+/* ---- touch controls (shown on touch devices only) ---- */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+#touch,#rotate{display:none}
+body.touch #touch{display:block}
+body.touch #help{display:none}
+body.touch #credit{top:max(8px,env(safe-area-inset-top))}
+body.touch #hud{bottom:max(14px,env(safe-area-inset-bottom))}
+#touch .b{position:fixed;display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+ color:#fff;font:600 15px system-ui,sans-serif;text-align:center;line-height:1.1;letter-spacing:.02em;
+ background:rgba(34,37,40,.45);border:1.5px solid rgba(255,255,255,.45);border-radius:18px;
+ touch-action:none;pointer-events:auto}
+#touch .b.on{background:rgba(20,22,24,.72);border-color:#fff}
+#touch .big{width:clamp(70px,14vw,108px);height:clamp(70px,14vw,108px);font-size:30px}
+#touch .tall{width:clamp(70px,13vw,100px);height:clamp(110px,26vh,150px);font-size:14px}
+#touch .sm{min-width:54px;height:36px;padding:0 10px;border-radius:12px;font-size:12px}
+#tL{left:max(14px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom))}
+#tR{left:calc(max(14px,env(safe-area-inset-left)) + clamp(70px,14vw,108px) + 12px);bottom:max(18px,env(safe-area-inset-bottom))}
+#touch .tall{height:clamp(130px,44vh,230px);overflow:hidden}
+#touch .tall i{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(255,255,255,.5);pointer-events:none}
+#touch .tall span{position:relative;z-index:1;text-align:center;pointer-events:none}
+body.tilt #tL,body.tilt #tR{display:none}
+#tG{right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom))}
+#tB{right:calc(max(14px,env(safe-area-inset-right)) + clamp(70px,13vw,100px) + 12px);bottom:max(18px,env(safe-area-inset-bottom))}
+#tH{right:calc(max(14px,env(safe-area-inset-right)) + clamp(70px,13vw,100px) + 12px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(130px,44vh,230px) + 10px)}
+#tTop{position:fixed;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:60vw;max-width:600px;gap:6px;right:max(14px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top))}
+#touch #tTop .b{position:static;height:30px;min-width:0;padding:0 3px;font-size:11px;white-space:nowrap;overflow:hidden;border-radius:10px}
+/* touch layout: HUD and credit in the top-left column (34vw), buttons in a fixed 6 x 2 grid top-right (60vw), pedals and steering in the bottom corners */
+body.touch #hud{left:max(12px,env(safe-area-inset-left));right:auto;transform:none;top:max(8px,env(safe-area-inset-top));bottom:auto;text-align:left;max-width:34vw;box-sizing:border-box;padding:0 10px 4px;white-space:nowrap}
+body.touch #spd{font-size:30px}body.touch #g{font-size:17px;margin-left:6px}body.touch #mphw{display:none}
+body.touch #mode{font-size:11px;margin-left:0}body.touch #mode::before{content:"\A";white-space:pre}body.touch #tcs{font-size:11px;margin-left:6px}
+body.touch #bar{width:min(150px,30vw);margin:3px 0}
+body.touch #credit{top:calc(max(8px,env(safe-area-inset-top)) + 80px);left:max(12px,env(safe-area-inset-left));max-width:34vw;font-size:9px;line-height:1.25}
+body.touch #note{bottom:auto;top:34%}
+/* HUD stays readable on bright and dark scenes */
+#help{text-shadow:0 0 5px rgba(255,255,255,.55)}body.night #help,body.night #credit{text-shadow:0 0 5px rgba(0,0,0,.7)}
+#hud{left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;color:#f3f5f8;background:rgba(16,19,23,.38);border-radius:14px;padding:0 16px 6px}#hud #bar{background:#fff3}#hud #rpm{background:#e9edf2}#tcs{color:#ff7a6b}
+#note{bottom:104px}
+/* desktop: the credit sits bottom-left so it never runs into the (wrapping) help line */
+#credit{top:auto;bottom:8px}
+@media (orientation:portrait){body.touch #rotate{display:flex;position:fixed;left:0;right:0;top:38%;justify-content:center;pointer-events:none;
+ font:600 16px system-ui,sans-serif;color:#222;text-align:center;opacity:.75}}
+/* ---- night mode: keep the HUD readable on the dark scene ---- */
+body{transition:color .8s}
+body.night{color:#dfe5ee}
+body.night #bar{background:#fff3}
+body.night #rpm{background:#cfd6e0}
+body.night.touch #rotate{color:#dfe5ee}
+body.night #note{background:rgba(20,24,32,.7);color:#dfe5ee}
+/* option buttons: beside the speed panel on desktop, moved into the button grid on touch screens (same elements, never duplicated) */
+#opts{position:fixed;left:calc(50% + 205px);bottom:26px;display:flex;gap:8px;z-index:4}
+#opts button,#tTop button{font:600 12px system-ui,sans-serif;letter-spacing:.02em;color:#fff;background:rgba(34,37,40,.45);border:1.5px solid rgba(255,255,255,.45);border-radius:12px;height:36px;padding:0 12px;cursor:pointer;touch-action:none;white-space:nowrap;outline-offset:2px}
+#opts button.on,#tTop button.on{background:#f3f5f8;color:#15181c;border-color:#fff}
+#rcBtn::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:rgba(255,255,255,.4);vertical-align:1px}
+#rcBtn.on::before{background:#e02b20}
+#tTop button{height:30px;padding:0 3px;font-size:11px;border-radius:10px;min-width:0;overflow:hidden}
+#tTop #rcBtn{grid-column:span 2}
+/* Realistic Cam on desktop: the speed panel moves to the corner so it does not cover the back of the car */
+body.rcam:not(.touch) #hud{left:16px;transform:none;bottom:32px}
+@media (max-width:980px){body:not(.touch) #opts{left:auto;right:12px;bottom:auto;top:58px}}
+body.night #credit,body.rcam #credit{text-shadow:0 0 5px rgba(0,0,0,.7)}
+</style></head><body>
+<div id="help">W/↑ throttle · S/↓ brake/reverse (50 % effort; hold Shift for 100 %; touch: POWER slider) · A D/←→ steer · Space handbrake · E/Q shift · M manual/auto · L lights · N / Shift+N time of day (dawn → morning → noon → afternoon → golden hour → dusk → night) · P M140i / M6 GT3 / Alfa 4C / 911 · T traction control · Enter respawn · G realistic cam · F rain · H graphics quality · C next camera (Shift+C previous) · R live reflections · chase cam: drag to orbit, wheel to zoom, V or double-click resets</div>
+<div id="credit">3D model: 2018 BMW M140i by Ddiaz Design (CC BY 4.0)</div>
+<div id="note"></div>
+<div id="hud"><span id="spd">0</span> km/h<span id="mphw"><span id="mph">0</span> mph</span><span id="g">1</span><span id="mode">M140i</span><span id="tcs"></span><div id="bar"><div id="rpm"></div></div></div>
+<div id="touch">
+ <div class="b big" id="tL" data-k="KeyA" data-hold>◀</div>
+ <div class="b big" id="tR" data-k="KeyD" data-hold>▶</div>
+ <div class="b tall" id="tB" data-k="KeyS" data-pedal="b"><i></i><span>BRAKE<br>REV</span></div>
+ <div class="b tall" id="tG" data-k="KeyW" data-pedal="g"><i></i><span>GAS</span></div>
+ <div class="b sm" id="tH" data-k="Space" data-hold>HANDBRAKE</div>
+ <div id="tTop">
+  <div class="b sm" id="tEn" data-k="Enter">RESET</div>
+  <div class="b sm" id="tLt" data-k="KeyL">LIGHTS</div>
+  <div class="b sm" id="tNp" data-k="KeyN" data-shift>◀ TIME</div>
+  <div class="b sm" id="tN" data-k="KeyN">TIME ▶</div>
+  <div class="b sm" id="tC" data-k="KeyC">CAM</div>
+  <div class="b sm" id="tTilt" data-tilt>TILT</div>
+  <div class="b sm" id="tP" data-k="KeyP">MODE</div>
+  <div class="b sm" id="tT" data-k="KeyT">TC</div>
+  <div class="b sm" id="tM" data-k="KeyM">A / M</div>
+  <div class="b sm" id="tD" data-k="KeyQ">GEAR ▼</div>
+  <div class="b sm" id="tU" data-k="KeyE">GEAR ▲</div>
+ </div>
+</div>
+<div id="opts">
+ <button type="button" id="rcBtn" aria-pressed="false">REALISTIC CAM</button>
+ <button type="button" id="wxBtn" aria-pressed="false">RAIN</button>
+ <button type="button" id="gfxBtn">GFX HIGH</button>
+</div>
+<div id="rotate">Rotate your phone to landscape to drive</div>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script src="meshopt_decoder.js"></script>
+<script src="world.js"></script>
+<script src="realcam.js"></script>
+<script>
+// ---------- Vehicle data: base chassis geometry (F20, kept for the M140i wheel positions); every mode below overrides all of it ----------
+const G=9.81,RHO=1.2,DT=1/240;
+let L=2.69,A_=1.345,B_=L-A_,R=0.316,IW=1.0; // wheelbase, CoG-to-front-axle, CoG-to-rear-axle, tyre radius, wheel inertia (per mode)
+// Everything below is a tunable. These are only start-up placeholders: applyMode('m140') runs right after the MODES table, and each mode replaces the full set.
+let M=1375,TF=1.51,TR=1.55,H=0.52,IZ=2400;
+let CDA=0.55,CRR=0.011,MU=1.0,ETA=0.92,IE=0.22,FD=3.15,REV=3.46;
+let GEARS=[0,4.459,2.508,1.665,1.241,1.0,0.806];
+let TC=[[800,100],[1000,150],[1250,215],[1500,250],[1750,270],[2250,270],[2750,250],[3000,243],[3500,227],[4000,203],[4500,170],[5000,130],[5300,0]];
+let KP=0.12,AP=0.2,BRK=4700;
+let RL=5000,RMAX=5300,TF0=14,TF1=0.009,BA=0.62,BB=0.38,BS=1.6,BO=1000,BW=800,US0=2300,US1=2200,DS0=1100,DS1=500,DSL=4300,SHIFT=0.15;
+let STA=0.58,STB=0.03,STS=9,FB=0.68,RB=0.32,VMAX=1e9,RGX=0.0062,LSDK=0,LSDP=0,LSDF=0,TCS=0.12,TCG=10,TCMIN=0.1,CE=0.5,CLT=800,LR=1200,ABSK=0.14,THRUP=12,CRAMP=14,MUL=1,BRUP=10;
+// per-mode extras (defaults reproduce the BMW behaviour exactly): welded rear axle, front/rear tyre grip, front share of lateral load transfer,
+// body load-transfer time constant, handbrake torque, steering-rate set, collision box (front, rear, half-width), body natural frequency / damping ratio
+let WELD=0,MUFA=1,MURA=1,RLD=0.6,HBT=1800,STR0=5,STRR=7,STRT=3.5,CF=2.16,CR=2.16,CW=0.88,WN=9,ZT=0.45,CLA=650,CLB=500,SHH=0,DF=0; // SHH: auto-box hold time after a shift (anti-hunting) // CLA/CLB: wheel-side rpm where the clutch starts to bite and where it is fully locked (CLA+CLB)
+// Suspension, tyre and steering extras. DEF holds the defaults (road car); a mode overrides only what differs.
+//  HRCF/HRCR roll-centre heights (m) | CAMF/CAMR static camber (rad, negative = top in) | CGF/CGR share of body roll the wheel does NOT follow
+//  (1 = solid axle) | CAMOPT camber (rad) leaning into the turn that gives the most lateral grip | KCAM grip lost per rad^2 of camber error
+//  LS tyre load sensitivity (friction falls as load rises) | PB/PC/PE tyre curve shape (stiffness / peak-to-slide drop / curvature)
+//  SIGY lateral relaxation length (m) | ACK Ackermann share | SLIM steering limit as a multiple of the front tyres' peak slip angle
+//  CTR caster (mechanical) trail, TP0 pneumatic trail (m) | CS steering damping, KCEN kingpin centring (N*m*s/rad, N*m/rad at the road wheels)
+//  AEROF front share of downforce | RHK downforce gain per metre of body drop (ground effect) | CVK centre viscous coupling (N*m per rad/s)
+//  SHD contact shadow width, length and tyre width (m)
+const DEF={HRCF:0.06,HRCR:0.10,CAMF:-0.026,CAMR:-0.026,CGF:0.4,CGR:0.4,CAMOPT:0.035,KCAM:4,LS:0.12,PB:3,PC:1.4,PE:0.3,SIGY:0.35,ACK:0.6,SLIM:1.05,
+ CTR:0.02,TP0:0.035,CS:900,KCEN:900,AEROF:0.42,RHK:0,CVK:0,SHD:[1.80,4.33,0.24]};
+let HRCF,HRCR,CAMF,CAMR,CGF,CGR,CAMOPT,KCAM,LS,PB,PC,PE,SIGY,ACK,SLIM,CTR,TP0,CS,KCEN,AEROF,RHK,CVK,SHD,TOPG=6,XPK=0.8;
+const IDL=0.03; // gearbox input + clutch disc inertia (kg m^2)
+let KSF,KSR,CDF,CDR,KAF,KAR,IXX,IYY,HARM,FZ0F,FZ0R; // derived suspension values (setupSusp)
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const interp=(t,x)=>{if(x<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++)if(x<t[i][0]){const a=t[i-1],b=t[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}return 0;};
+const pac=x=>Math.sin(PC*Math.atan(PB*x-PE*(PB*x-Math.atan(PB*x)))); // tyre curve over normalised slip; shape per mode
+
+// ---------- State ----------
+const keys={};
+let FDS=0,nightT=0,modeI=0,tcOn=true; // time of day and performance mode are kept outside the vehicle state (respawn keeps them)
+const W=[[A_,TF/2,1],[A_,-TF/2,1],[-B_,TR/2,0],[-B_,-TR/2,0]].map(([x,y,f])=>({x,y,f,w:0,ang:0,steer:0,Fz:0,k:0}));
+let s;
+function reset(){s={X:0,Z:0,psi:0,u:0,v:0,r:0,axp:0,ayp:0,gear:1,shiftT:0,sDir:0,rpm:850,boost:0,thr:0,ped:0,hb:0,steerIn:0,delta:0,eSm:0,lock:false,auto:true,
+ Mz:0,hz:0,hzV:0,roll:0,rollV:0,pitch:0,pitchV:0,lights:false,braking:false,tm:0};
+ W.forEach(w=>{w.w=0;w.steer=0;w.ta=0;w.Fb=0});}
+reset();
+const setGear=g=>{s.sDir=(g>0&&s.gear>0)?Math.sign(g-s.gear):0;s.gear=g;s.shiftT=g===0?0.15:SHIFT;s.hold=SHH;};
+const ratioOf=g=>g>0?GEARS[g]*FD:g<0?-REV*FD:0;
+// ---------- Performance modes ----------
+// M140i (default): 2017 BMW M140i (F20 LCI, B58 3.0 l turbo, 340 PS / 500 Nm, 6-speed manual, M Sport diff, 225/40-245/35 R18).
+const MODES={
+ m140:{SHD:[1.80,4.33,0.24],L:2.69,A_:1.345,B_:1.345,R:0.316,IW:1.0,WELD:0,MUFA:1,MURA:1,RLD:0.6,HBT:1800,STR0:5,STRR:7,STRT:3.5,CF:2.16,CR:2.16,CW:0.88,WN:9,ZT:0.45,CLA:650,CLB:500,SHH:0,M:1520,TF:1.516,TR:1.534,H:0.51,IZ:2650,
+  CDA:0.60,CRR:0.012,MU:1.15,ETA:0.92,IE:0.27,FD:3.154,REV:3.5,
+  GEARS:[0,4.11,2.315,1.542,1.179,1.0,0.846],
+  // B58B30 full-load torque (Nm): 500 Nm from ~1520 to 4500 rpm, 250 kW (340 PS) at 5500-6500 rpm, 7000 rpm redline
+  TC:[[800,120],[1000,200],[1250,360],[1520,500],[2000,500],[3000,500],[4000,500],[4500,497],[5000,470],[5500,434],[6000,398],[6500,367],[7000,330],[7200,0]],
+  KP:0.11,AP:0.17,BRK:5900,RL:6900,RMAX:7100,TF0:14,TF1:0.0075,BA:0.78,BB:0.22,BS:2.4,BO:1100,BW:600,
+  US0:2600,US1:3900,DS0:1500,DS1:1000,DSL:6200,SHIFT:0.15,STA:0.58,STB:0.03,STS:9,FB:0.68,RB:0.32,
+  VMAX:69.44,RGX:0.0048,LSDK:100,LSDP:120,LSDF:0.3,TCS:0.13,TCG:8,TCMIN:0.1,CE:0.7,CLT:1000,LR:2000,ABSK:0.112,THRUP:12,CRAMP:14,MUL:1.1,BRUP:10},
+ // ---- 2018 BMW M6 GT3 (S63 4.4 l twin-turbo V8, ~585 PS / ~700 Nm, 6-speed sequential paddle box, RWD with LSD, ABS + TC, slicks, big aero).
+ // Geometry measured from the supplied model: wheelbase 2.90 m, track 1.70 m, tyre radius ~0.365 m, body 5.0 x 2.05 m. Mass 1330 kg (BoP minimum + driver), ~47 % front.
+ m6:{L:2.90,A_:1.537,B_:1.363,R:0.365,IW:1.2,
+  M:1330,TF:1.696,TR:1.696,H:0.44,IZ:2400,
+  CDA:0.95,CRR:0.014,MU:1.56,ETA:0.94,IE:0.15,FD:4.2,REV:3.2,
+  GEARS:[0,2.74,2.0,1.55,1.25,1.02,0.80],                          // 1st ~84, 6th ~285 km/h at the 7000 rpm limit
+  TC:[[1000,180],[1500,320],[2000,470],[2500,590],[3000,660],[3500,700],[4000,705],[5000,700],[5500,690],[6000,670],[6500,630],[7000,570],[7200,0]],
+  KP:0.10,AP:0.15,BRK:9800,RL:7000,RMAX:7200,TF0:25,TF1:0.008,      // slick-tyre slip stiffness; light engine braking
+  BA:0.92,BB:0.08,BS:5,BO:1800,BW:1200,                           // small turbos: almost no lag
+  US0:6500,US1:350,DS0:3800,DS1:900,DSL:6400,SHIFT:0.08,
+  STA:0.50,STB:0.03,STS:10,FB:0.62,RB:0.38,VMAX:1e9,RGX:0.0030,
+  LSDK:120,LSDP:150,LSDF:0.35,TCS:0.10,TCG:10,TCMIN:0.15,CE:0.6,CLT:1500,LR:3500,ABSK:0.12,THRUP:10,CRAMP:20,MUL:1.0,BRUP:12,
+  WELD:0,MUFA:1.0,MURA:1.0,RLD:0.55,HBT:2500,STR0:5,STRR:7,STRT:3.5,CF:2.53,CR:2.47,CW:1.02,WN:12,ZT:0.6,CLA:900,CLB:700,SHH:0.3,
+  DF:1.2,AEROF:0.42,RHK:4,HRCF:0.04,HRCR:0.06,CAMF:-0.06,CAMR:-0.035,CGF:0.6,CGR:0.6,CAMOPT:0.05,KCAM:3,LS:0.10,PC:1.45,PE:0.25,SIGY:0.25,ACK:0.2,TP0:0.03,SHD:[2.05,5.0,0.32]},
+ // ---- 2014 Alfa Romeo 4C (Launch Edition): mid-engine RWD, carbon tub. 1750 TBi I4: 177 kW (240 PS) at 6000 rpm, 350 Nm at 2200-4250 rpm, rev limit 6500.
+ // Alfa TCT 6-speed dual dry clutch: 4.154 / 2.269 / 1.435 / 0.978 / 0.755 / 0.622, final drive 4.118 (Alfa Romeo tech sheet). Wheelbase 2.380 m, track 1.639 / 1.604 m,
+ // 41 / 59 % weight distribution, curb ~1,118 kg (895 kg dry, ~1,025 kg EU incl. driver), Cd 0.335-0.35, tyres Launch Edition 205/40 R18 front, 235/35 R19 rear (Pirelli P Zero).
+ // Factory figures: 0-100 km/h 4.5 s, 258 km/h, 100-0 km/h in 36 m, 1.1 g lateral, 1.25 g max deceleration. Unassisted rack, 2.7 turns lock to lock (15.7:1).
+ a4c:{L:2.38,A_:1.406,B_:0.974,R:0.315,IW:0.9,
+  M:1050,TF:1.639,TR:1.604,H:0.45,IZ:1200,
+  CDA:0.68,CRR:0.011,MU:1.23,ETA:0.93,IE:0.13,FD:4.118,REV:3.6,
+  GEARS:[0,4.154,2.269,1.435,0.978,0.755,0.622],
+  // full-load torque (Nm): factory 350 Nm plateau 2200-4250 rpm and 177 kW at 6000 rpm (282 Nm), fuel cut at 6500 rpm. Measured cars make more than the claim (dyno ~242 PS / 427 Nm on overboost), so the plateau is set a little above 350 Nm
+  TC:[[800,90],[1000,135],[1250,200],[1500,275],[1750,340],[2000,365],[2200,380],[4250,380],[5000,336],[5500,313],[6000,284],[6500,256],[6600,0]],
+  KP:0.11,AP:0.15,BRK:5200,RL:6450,RMAX:6600,TF0:12,TF1:0.0045,BA:0.6,BB:0.4,BS:4.5,BO:1200,BW:800,
+  US0:2300,US1:4050,DS0:1400,DS1:1100,DSL:5600,SHIFT:0.12,
+  STA:0.50,STB:0.03,STS:9,FB:0.62,RB:0.38,VMAX:1e9,RGX:0.0028,
+  LSDK:80,LSDP:80,LSDF:0.12,TCS:0.12,TCG:9,TCMIN:0.12,CE:0.6,CLT:700,LR:2600,ABSK:0.12,THRUP:11,CRAMP:16,MUL:1.0,BRUP:10,
+  WELD:0,MUFA:0.98,MURA:1.02,RLD:0.55,HBT:2200,STR0:5,STRR:7,STRT:3.5,CF:2.28,CR:1.72,CW:0.93,WN:10,ZT:0.55,CLA:1700,CLB:1200,SHH:0.25,
+  DF:0.15,AEROF:0.40,RHK:1,CAMF:-0.025,CAMR:-0.03,ACK:0.5,SHD:[1.87,3.99,0.24]},
+ // ---- Porsche 911 Rauh-Welt (964-based widebody, custom build): rear-engine RWD, ~500 bhp, 2-way limited-slip diff, sticky tyres, aero kit.
+ // Wheelbase 2.27 m (964), 38 % front weight, ~1250 kg. Targets set by the owner: 0-100 km/h in 4.0 s, 100-0 km/h in 32 m (about 1.24 g), so tyre grip is high (MU 1.22 with 30 % more grip on the wide rear tyres).
+ porsche:{L:2.27,A_:1.407,B_:0.863,R:0.333,IW:1.0,
+  M:1250,TF:1.70,TR:1.72,H:0.46,IZ:1900,
+  CDA:0.58,CRR:0.013,MU:1.22,ETA:0.92,IE:0.17,FD:3.7,REV:3.3,
+  GEARS:[0,3.50,2.12,1.52,1.18,0.95,0.78],
+  TC:[[800,110],[1000,150],[1500,230],[2000,320],[3000,430],[4000,560],[5000,600],[5500,590],[6000,570],[6500,548],[7000,515],[7500,480],[7700,0]],
+  KP:0.10,AP:0.15,BRK:7000,RL:7500,RMAX:7700,TF0:18,TF1:0.007,BA:0.80,BB:0.20,BS:4,BO:1800,BW:1000,
+  US0:3500,US1:1800,DS0:2300,DS1:1000,DSL:6600,SHIFT:0.10,
+  STA:0.52,STB:0.03,STS:9,FB:0.60,RB:0.40,VMAX:1e9,RGX:0.0035,
+  LSDK:120,LSDP:140,LSDF:0.35,TCS:0.14,TCG:8,TCMIN:0.25,CE:0.6,CLT:1500,LR:4500,ABSK:0.12,THRUP:11,CRAMP:16,MUL:1.0,BRUP:11,
+  WELD:0,MUFA:0.96,MURA:1.3,RLD:0.55,HBT:2200,STR0:5,STRR:7,STRT:3.5,CF:2.41,CR:2.0,CW:1.0,WN:11,ZT:0.55,CLA:1500,CLB:900,SHH:0.25,
+  DF:0.45,AEROF:0.35,RHK:1.5,CAMF:-0.035,CAMR:-0.035,PC:1.42,SIGY:0.3,ACK:0.4,SHD:[1.95,4.25,0.30]}
+};                                                         // DF: aero downforce, N per (m/s)^2 (911: ~1.4 kN at 200 km/h); AEROF of it on the front axle
+const MODE_LIST=['m140','m6','a4c','porsche'],MODE_NAME=['M140i','M6 GT3','4C','911 RWB'];
+function applyMode(m){const Rold=R,P=Object.assign({},DEF,MODES[m]);
+ ({M,TF,TR,H,IZ,CDA,CRR,MU,ETA,IE,FD,REV,GEARS,TC,KP,AP,BRK,RL,RMAX,TF0,TF1,BA,BB,BS,BO,BW,US0,US1,DS0,DS1,DSL,SHIFT,STA,STB,STS,FB,RB,VMAX,RGX,LSDK,LSDP,LSDF,TCS,TCG,TCMIN,CE,CLT,LR,ABSK,THRUP,CRAMP,MUL,BRUP,L,A_,B_,R,IW,WELD,MUFA,MURA,RLD,HBT,STR0,STRR,STRT,CF,CR,CW,WN,ZT,CLA,CLB,SHH,
+  HRCF,HRCR,CAMF,CAMR,CGF,CGR,CAMOPT,KCAM,LS,PB,PC,PE,SIGY,ACK,SLIM,CTR,TP0,CS,KCEN,AEROF,RHK,CVK,SHD}=P);
+ // wheel positions follow each car's own geometry
+ W[0].x=W[1].x=A_;W[2].x=W[3].x=-B_;W[0].y=TF/2;W[1].y=-TF/2;W[2].y=TR/2;W[3].y=-TR/2;
+ DF=P.DF||0;FDS=P.FDS||0;TOPG=GEARS.length-1;
+ if(s){W.forEach(w=>w.w*=Rold/R);if(s.gear>TOPG)s.gear=TOPG;s.lock=false;} // same road speed on the new tyre radius (no slip spike on a car switch)
+ // the tyre shape changes stiffness and the fall-off past the peak, but the peak slip stays where KP / AP put it for the default shape
+ {const pk=()=>{let b=0,xb=0.8;for(let x=0.05;x<3;x+=0.005){const f=pac(x);if(f>b){b=f;xb=x;}}return xb;};
+  const sh=[PB,PC,PE];[PB,PC,PE]=[DEF.PB,DEF.PC,DEF.PE];const x0=pk();[PB,PC,PE]=sh;const x1=pk();AP*=x0/x1;KP*=x0/x1;XPK=x0;}
+ setupSusp();
+ if(WELD){const wa=(W[2].w+W[3].w)/2;W[2].w=W[3].w=wa;}}
+// Suspension derived from each mode's body frequency WN, damping ratio ZT, roll gradient RGX (rad per m/s^2) and front roll-stiffness share RLD:
+// wheel rates give WN in heave, anti-roll bars make up the roll stiffness for RGX, split RLD front / (1-RLD) rear.
+function setupSusp(){
+ const mf=M*B_/L/2,mr=M*A_/L/2;                     // sprung corner masses
+ KSF=mf*WN*WN;KSR=mr*WN*WN;CDF=2*ZT*Math.sqrt(KSF*mf);CDR=2*ZT*Math.sqrt(KSR*mr);
+ HARM=H-(B_/L*HRCF+A_/L*HRCR);                       // CoG height above the roll axis
+ // RLD is the front share of the TOTAL lateral load transfer: the roll-centre (geometric) part is taken off first, springs + bars make up the rest
+ const Ef=Math.max(0.05,RLD*H-B_/L*HRCF),Er=Math.max(0.05,(1-RLD)*H-A_/L*HRCR),q=Ef/(Ef+Er);
+ const Kphi=M*HARM/RGX,ksf=KSF*TF*TF/2,ksr=KSR*TR*TR/2;
+ let kf=Math.max(q*Kphi,ksf),kr=Math.max((1-q)*Kphi,ksr);
+ if(kf/(kf+kr)<q)kf=kr*q/(1-q);else kr=kf*(1-q)/q;          // keep that split even when the springs alone exceed one axle's share
+ KAF=kf-ksf;KAR=kr-ksr;IXX=M*0.30;IYY=IZ*0.95;FZ0F=M*G*B_/L/2;FZ0R=M*G*A_/L/2;
+}
+applyMode('m140');                                                  // default car
+function cycleMode(){modeI=(modeI+1)%MODE_LIST.length;applyMode(MODE_LIST[modeI]);showCar();}
+addEventListener('keydown',e=>{
+ const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
+ if(e.repeat)return;keys[k]=true;
+ if(k==='KeyM')s.auto=!s.auto;if(k==='KeyL'){s.lights=!s.lights;showNote('Lights '+(s.lights?'on':'off'));}if(k==='KeyN')setTime(e.shiftKey?-1:1);if(k==='KeyP')cycleMode();if(k==='KeyT')tcOn=!tcOn;if(k==='KeyC'){if(RC.on)showNote('Turn REALISTIC CAM off to change camera');else nextCam(e.shiftKey?-1:1);}if(k==='KeyG')RC.toggle();if(k==='KeyF')setRain(!WX.on);if(k==='KeyH')setGfx((GFX.level+1)%3,true);if(k==='KeyR'&&reflRT){liveRefl=!liveRefl;showNote('Live reflections '+(liveRefl?'on':'off (frozen snapshot)'));}if(k==='Enter')reset();if(k==='KeyV')camReset();
+ if(!s.auto&&s.shiftT<=0){const d=k==='KeyE'?1:k==='KeyQ'?-1:0;if(d){const g=clamp(s.gear+d,-1,TOPG);if(g===-1&&Math.abs(s.u)>2)return;if(g!==s.gear)setGear(g);}}
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('blur',()=>{for(const c in keys)keys[c]=false;});
+// pedal effort: touch = power slider (10-100 %); keyboard = Shift held -> 100 %, otherwise 50 %
+const touchPed={g:0,b:0}; // touch pedal sliders: 0..1 from the finger height on the GAS / BRAKE sliders
+const tilt={on:false,v:0}; // tilt-to-steer (touch devices): v = -1 (full right) .. +1 (full left), same sign as the A / D keys
+const pedScale=()=>(keys.ShiftLeft||keys.ShiftRight)?1:0.5;
+const K=()=>({up:keys.KeyW||keys.ArrowUp,dn:keys.KeyS||keys.ArrowDown,l:keys.KeyA||keys.ArrowLeft,r:keys.KeyD||keys.ArrowRight,hb:keys.Space});
+
+// ---------- Physics ----------
+function step(dt){
+ const k=K(),ps=pedScale();const TP=document.body.classList.contains('touch');let thrIn=k.up?(TP?touchPed.g:ps):0,brkIn=k.dn?(TP?touchPed.b:ps):0;
+ // driveshaft speed: the centre diff splits torque FDS / (1-FDS), so its input turns at the same weighted mean of the two axles
+ const wF=(W[0].w+W[1].w)/2,wRr=(W[2].w+W[3].w)/2,wAvg=FDS*wF+(1-FDS)*wRr;
+ if(s.auto&&s.shiftT<=0){
+  const u=s.u;
+  if(s.gear<=0){if(k.up&&!k.dn&&u>-0.6)setGear(1);else if(s.gear===0&&k.dn&&!k.up)setGear(-1);}
+  else if(k.dn&&!k.up&&u<0.6)setGear(-1);
+  else{const rin=g=>Math.abs(wAvg)*ratioOf(g)*9.549;const t=s.thr;
+   if(s.gear<TOPG&&!k.dn&&rin(s.gear)>US0+US1*t&&!(s.hold>0))setGear(s.gear+1);
+   else if(s.gear>1&&rin(s.gear)<DS0+DS1*t&&rin(s.gear-1)<Math.min(DSL,US0+US1*t-150)&&!(s.hold>0))setGear(s.gear-1);} // (no downshift that would upshift straight back)
+ }
+ if(s.gear===-1&&s.auto)[thrIn,brkIn]=[brkIn,thrIn];
+ // pedals
+ s.thr+=clamp(thrIn-s.thr,-8*dt,THRUP*dt);s.ped+=clamp(brkIn-s.ped,-8*dt,BRUP*dt);s.hb+=clamp((k.hb?1:0)-s.hb,-6*dt,6*dt);
+ s.shiftT=Math.max(0,s.shiftT-dt);s.hold=Math.max(0,(s.hold||0)-dt);
+ const thr=s.thr,speed=Math.hypot(s.u,s.v);
+ // steering. The lock the driver gets is the front tyres' peak slip angle measured from the front axle's direction of travel (full mechanical
+ // lock at parking speed), so normal cornering stays near the grip peak while the wheels can always be turned into a slide (countersteer).
+ const tgtK=tilt.on?tilt.v:(k.l?1:0)-(k.r?1:0),LOCK=STA+STB;
+ const betaF=s.u>0.5?Math.atan2(s.v+s.r*A_,s.u):0,aLim=Math.max(SLIM*XPK*AP,STA/(1+(speed/STS)**2)+STB);
+ const lockL=clamp(Math.max(betaF,0)+aLim,0.03,LOCK),lockR=clamp(Math.max(-betaF,0)+aLim,0.03,LOCK);
+ if(tgtK!==0){const rate=tgtK*s.steerIn<0?STRR:STRT;s.steerIn+=clamp(tgtK-s.steerIn,-rate*dt,rate*dt);s.delta=s.steerIn*(s.steerIn>0?lockL:lockR);}
+ else{ // hands off: aligning torque (pneumatic + caster trail) and kingpin centring swing the wheels toward the direction of travel
+  const dd=clamp((s.Mz-KCEN*s.delta)/CS,-STR0*LOCK,STR0*LOCK);s.delta=clamp(s.delta+dd*dt,-lockR,lockL);s.steerIn=s.delta>=0?s.delta/lockL:s.delta/lockR;}
+ {const tn=Math.tan(s.delta);W[0].steer=Math.atan(L*tn/(L-ACK*W[0].y*tn));W[1].steer=Math.atan(L*tn/(L-ACK*W[1].y*tn));} // Ackermann: inner wheel steers more
+ // driveline: clutch between an integrated engine speed and the driveline
+ const ratio=ratioOf(s.gear),wD=wAvg*ratio,rinS=wD*9.549,rin=Math.abs(rinS);
+ let e=0;if(ratio&&s.shiftT<=0)e=thr>0.03?Math.max(clamp((rin-CLA)/CLB,0,1),CE):(rin<CLA+0.5*CLB?0:clamp((rin-CLA)/CLB,0,1)); // off throttle the auto clutch opens near idle (no creep)
+ if(s.hb>0.5)e=0;                                                 // pulling the handbrake dips the (automatic) clutch, as a driver would
+ s.eSm=e>s.eSm?Math.min(e,s.eSm+CRAMP*dt):e;
+ const cap=CLT*s.eSm;                                             // clutch torque capacity
+ // engine: ignition cut on upshifts and a throttle blip on downshifts while the box is between gears
+ let thrE=thr;if(s.shiftT>0&&s.sDir)thrE=s.sDir>0?0:(s.rpm/9.549<Math.abs(wD)?0.8:0);
+ const tgtB=thrE*clamp((s.rpm-BO)/BW,0,1);s.boost+=(tgtB-s.boost)*dt*(tgtB>s.boost?BS:3);
+ const tf=TF0+s.rpm*TF1,full=interp(TC,s.rpm);
+ const kD=FDS>0?Math.max(W[0].k,W[1].k,W[2].k,W[3].k):Math.max(W[2].k,W[3].k); // traction control watches every driven wheel
+ // traction control: PI regulator on a lightly filtered slip signal (integral holds the slip near TCS, the proportional part catches spikes),
+ // like a real ECU, so it regulates wheel slip instead of switching between full and minimum torque
+ s.tcK=(s.tcK||0)+(kD-(s.tcK||0))*dt/(0.006+dt);
+ let tcF=1;
+ if(TCS>0&&tcOn){s.tcI=clamp((s.tcI===undefined?1:s.tcI)-6*TCG*(s.tcK-TCS)*dt,TCMIN,1);tcF=clamp(s.tcI-TCG*0.5*Math.max(0,s.tcK-TCS),TCMIN,1);}
+ else s.tcI=1;
+ let Te=(full+tf)*thrE*tcF*(BA+BB*s.boost)-tf;
+ if(s.rpm<880)Te+=(880-s.rpm)*0.4;
+ if(s.rpm>RL||speed>VMAX)Te=Math.min(Te,-tf);
+ let Tc=0,Ieff=0;
+ if(s.lock&&(cap<=0||Math.abs(Te)>cap||rinS<500))s.lock=false;     // breaks away when the engine torque exceeds what the clutch holds
+ Ieff=0.5*IDL*ratio*ratio;                                        // gearbox + clutch-disc inertia always turns with the wheels
+ if(s.lock){s.rpm=rinS;Tc=Te;Ieff=0.5*(IE+IDL)*ratio*ratio;}
+ else if(cap>0){
+  // friction clutch: Tst is the torque that would make engine and driveline turn together after this step (driveline inertia includes
+  // the tyres' grip on the road, i.e. the wheels' implicit inertia). If the clutch can carry it, it locks; otherwise it slips at capacity.
+  const we=s.rpm/9.549,ie=w=>IW+Ieff*(w.f?FDS:1-FDS)+dt*(w.kk||0);
+  const invD=ratio*ratio*(FDS*FDS*(1/ie(W[0])+1/ie(W[1]))/4+(1-FDS)*(1-FDS)*(1/ie(W[2])+1/ie(W[3]))/4);
+  const Tst=(we-wD+dt*Te/IE)/(dt/IE+dt*invD);
+  let c=cap;
+  const nLaunch=850+thr*LR;                                       // launch speed the auto clutch holds while the driveline is still below it
+  if(Tst>0&&rin<nLaunch){const wt=nLaunch/9.549;c=clamp(Te+20*(we-wt),0.4*Math.max(Te,0),Math.min(cap,Math.max(Te,0)));} // (it starts to bite while the engine is still rising) // auto clutch while launching: holds the engine near the launch speed, never passes more than the engine makes
+  if(Math.abs(Tst)<=c&&Math.abs(Te)<=cap&&rinS>=500){Tc=Tst;s.lock=true;s.rpm=clamp((we+dt*(Te-Tc)/IE)*9.549,600,RMAX);}
+  else{Tc=Math.sign(Tst)*c;s.rpm=clamp(s.rpm+dt*(Te-Tc)/IE*9.549,600,RMAX);} // slipping: torque flows from the faster side (also engine braking)
+ }
+ else s.rpm=clamp(s.rpm+dt*Te/IE*9.549,600,RMAX);
+ const Td=Tc*ratio*(Tc>=0?ETA:1/ETA)/2;                           // losses reduce drive and add to engine braking
+ // aero: downforce split front/rear, rising as the body sits lower (ground effect)
+ const cFa=-s.hz+A_*s.pitch,cRa=-s.hz-B_*s.pitch,dfq=DF*speed*speed;
+ const DFf=dfq*AEROF*clamp(1+RHK*cFa,0.7,1.4),DFr=dfq*(1-AEROF)*clamp(1+RHK*cRa,0.7,1.4);
+ let Fx=0,Fy=0,Mz=0,MzA=0;
+ const ay0=s.ayp;
+ // rear limited-slip differential (M140i M Sport diff): preload + torque-sensitive locking between the two driven wheels (LSDK=0 = open diff)
+ const lsdL=LSDP+LSDF*Math.abs(Td)*2,lsdT=clamp(LSDK*(W[2].w-W[3].w),-lsdL,lsdL);
+ const Tcv=CVK*(wRr-wF)/2;                                        // centre viscous coupling (4x4): pulls the faster axle toward the slower
+ const wd={T:0,I:0,kk:0,tb:0}; // welded rear axle accumulator
+ for(const w of W){
+  // suspension: corner compression from body heave / pitch / roll -> spring + damper + anti-roll bar, plus the part of the lateral
+  // load transfer that goes straight through the links at the roll-centre height. A lifted wheel carries nothing (no negative load).
+  const sd=w.y>0?1:-1,T=w.f?TF:TR,c=-s.hz+w.x*s.pitch-w.y*s.roll,cd=-s.hzV+w.x*s.pitchV-w.y*s.rollV;
+  const Fst=w.f?FZ0F:FZ0R,geo=-sd*M*(w.f?B_:A_)/L*ay0*(w.f?HRCF:HRCR)/T;
+  const Fs=(w.f?KSF:KSR)*c+(w.f?CDF:CDR)*cd-sd*(w.f?KAF:KAR)*s.roll/T;
+  const raw=Fst+Fs+geo;w.Fz=Math.max(0,raw);w.Fb=raw>0?Fs:-Fst-geo;
+
+  const c0=Math.cos(w.steer),sn=Math.sin(w.steer);
+  const vx=s.u-s.r*w.y,vy=s.v+s.r*w.x,vl=vx*c0+vy*sn,vt=-vx*sn+vy*c0,den=Math.max(Math.abs(vl),2);
+  // tyre: slip stiffness grows with load (~Fz^0.8), friction falls with load (LS), camber from body roll costs grip
+  const fzr=Math.max(w.Fz/Fst,0.05),sc=Math.pow(fzr,0.2),kpE=KP*sc,apE=AP*sc;
+  const kap=(w.w*R-vl)/den;
+  w.ta+=(vt/den-w.ta)*dt/(SIGY/den+dt);                            // lateral relaxation length: slip angle builds over SIGY metres of travel
+  const ta=w.ta,sg=Math.hypot(kap/kpE,ta/apE);w.k=kap;
+  const lam=(w.f?CAMF:CAMR)-sd*s.roll*(1-(w.f?CGF:CGR));           // camber to the road (+ = top leaning outboard)
+  const wy=sg>1e-5?Math.abs(ta/apE)/sg:0,gg=lam*sd*(ay0>=0?1:-1);   // gg: camber leaning into the turn
+  const mu=MU*(w.f?MUFA:MURA)*clamp(1-LS*(fzr-1),0.5,1.3)*(1-KCAM*(wy*(gg-CAMOPT)**2+(1-wy)*lam*lam));
+  let Fxw=0,Fyw=0,sec=mu*MUL*w.Fz*PC*PB/kpE;
+  if(sg>1e-5&&w.Fz>0){const F=pac(sg);Fxw=mu*MUL*w.Fz*F*(kap/kpE)/sg;Fyw=-mu*w.Fz*F*(ta/apE)/sg;sec=mu*MUL*w.Fz*(F/sg)/kpE;}
+  Fx+=Fxw*c0-Fyw*sn;Fy+=Fxw*sn+Fyw*c0;
+  Mz+=w.x*(Fxw*sn+Fyw*c0)-w.y*(Fxw*c0-Fyw*sn);
+  if(w.f)MzA-=Fyw*(TP0*Math.max(0,1-Math.abs(ta)/(1.6*XPK*apE))+CTR); // aligning torque about the steering axis (pneumatic trail fades past the peak)
+  // brakes with ABS
+  let tb=(w.f?FB:RB)*BRK/2*s.ped;
+  if(kap<-ABSK)tb*=clamp(1+(kap+ABSK)*9,0,1);
+  if(!w.f)tb+=HBT*s.hb;
+  w.fxw=Fxw;w.fyw=Fyw;w.vlw=vl;w.vtw=vt; // (kept for diagnostics, skid marks and smoke)
+  const I=w.f?IW+Ieff*FDS:IW+Ieff*(1-FDS),kk=R*R*sec/den;w.kk=kk;
+  if(WELD&&!w.f){wd.T+=Td-Fxw*R;wd.I+=I;wd.kk+=kk;wd.tb+=tb;continue;} // welded rear axle: both wheels are one rigid shaft, solved together after the loop
+  const Tn=(w.f?Td*FDS+Tcv:Td*(1-FDS)-Tcv+(w===W[2]?-lsdT:w===W[3]?lsdT:0))-Fxw*R;
+  let nw=w.w+dt*Tn/(I+dt*kk);
+  if(tb>0){const d=dt*tb/I;if(Math.abs(nw)<=d)nw=0;else nw-=Math.sign(nw)*d;}
+  w.w=nw;w.ang+=nw*dt;
+ }
+ if(WELD){const wa=(W[2].w+W[3].w)/2;let nw=wa+dt*wd.T/(wd.I+dt*wd.kk);
+  if(wd.tb>0){const d=dt*wd.tb/wd.I;if(Math.abs(nw)<=d)nw=0;else nw-=Math.sign(nw)*d;}
+  W[2].w=W[3].w=nw;W[2].ang+=nw*dt;W[3].ang+=nw*dt;}
+ s.braking=s.ped>0.05;
+ // body (plane motion)
+ const fa=0.5*RHO*CDA*speed,Frr=CRR*M*G*Math.tanh(s.u/0.3);
+ const ax=(Fx-fa*s.u-Frr)/M,ay=(Fy-fa*s.v)/M;
+ s.u+=(ax+s.r*s.v)*dt;s.v+=(ay-s.r*s.u)*dt;s.r+=Mz/IZ*dt;
+ s.axp=ax;s.ayp=ay;s.Mz=MzA;
+ // sprung body: heave, roll and pitch on the corner springs. This is what moves load between the wheels (and what you see).
+ let Fh=-(DFf+DFr),Mr=M*ay*HARM,Mp=-M*ax*H+DFf*A_-DFr*B_;
+ for(const w of W){Fh+=w.Fb;Mr+=w.Fb*w.y;Mp-=w.Fb*w.x;}
+ s.hzV+=Fh/M*dt;s.hz+=s.hzV*dt;s.rollV+=Mr/IXX*dt;s.roll+=s.rollV*dt;s.pitchV+=Mp/IYY*dt;s.pitch+=s.pitchV*dt;
+ if(speed<0.08&&thr<0.02&&Math.abs(s.r)<0.05){s.u=s.v=s.r=0;}
+ const sn=Math.sin(s.psi),cs=Math.cos(s.psi);
+ s.X+=(s.u*sn+s.v*cs)*dt;s.Z+=(s.u*cs-s.v*sn)*dt;s.psi+=s.r*dt;
+ // wall collision (world boundary, 3 km x 3 km)
+ let hit=false;
+ for(let ci=0;ci<4;ci++){const lx=ci<2?CF:-CR,ly=(ci&1)?-CW:CW;
+  const S=Math.sin(s.psi),C=Math.cos(s.psi),cx=s.X+lx*S+ly*C,cz=s.Z+lx*C-ly*S;
+  const ox=Math.abs(cx)>1500?cx-Math.sign(cx)*1500:0,oz=Math.abs(cz)>1500?cz-Math.sign(cz)*1500:0;
+  if(ox||oz){hit=true;s.X-=ox;s.Z-=oz;
+   let vwx=s.u*S+s.v*C,vwz=s.u*C-s.v*S;
+   if(ox&&vwx*ox>0)vwx=-vwx*0.15,vwz*=0.9;if(oz&&vwz*oz>0)vwz=-vwz*0.15,vwx*=0.9;
+   s.u=vwx*S+vwz*C;s.v=vwx*C-vwz*S;s.r*=0.9;}
+ }
+}
+
+// ---------- Scene ----------
+const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1.5:2));renderer.setSize(innerWidth,innerHeight); // phones: 1.5x pixels (fill rate)
+// linear lighting, sRGB output and filmic tone mapping (lighting is computed in linear space; highlights roll off instead of clipping)
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;renderer.physicallyCorrectLights=true;
+patchChunks();renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xccd6e0);
+const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,6000);
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();});
+const hemi=new THREE.HemisphereLight(0xbfd0e6,0x8a7f6e,0.6);scene.add(hemi);
+// world sun: its direction, colour and strength come from the time of day (see Time of day below)
+const SUN_DIR=new THREE.Vector3(-0.62,0.5,0.6).normalize();
+const sun=new THREE.DirectionalLight(0xfff0d8,1.35);sun.castShadow=true;sun.shadow.mapSize.set(TOUCH?1024:2048,TOUCH?1024:2048);
+Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:140});sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;scene.add(sun,sun.target);
+// sky dome: photographed skies (sky_*.webp), see world.js; the same shader is what the live reflection cube sees
+const skyMat=()=>new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:WU,
+ vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.0);gl_Position=p.xyww;}',
+ fragmentShader:WORLD_GLSL+`varying vec3 vD;void main(){gl_FragColor=vec4(skySample(normalize(vD)),1.0);
+ #include <tonemapping_fragment>
+ #include <encodings_fragment>
+ }`});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),skyMat());sky.frustumCulled=false;sky.renderOrder=-2;scene.add(sky);
+// ground: scanned asphalt / grass with the airfield layout painted in the shader (world.js)
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000,90,90),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const wm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95});
+const wallMeshes=[];[[0,-1500.5,3002,1],[0,1500.5,3002,1],[-1500.5,0,1,3002],[1500.5,0,1,3002]].forEach(([x,z,w,d])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,3,d),wm);m.position.set(x,1.5,z);scene.add(m);wallMeshes.push(m);});
+
+// ---------- Time of day (below) + F20 dipped-beam headlights ----------
+// Visual only: nothing in this block touches the vehicle state or the physics.
+const headMeshes=[],envMats=[];
+// headlamp optical centres in body space; replaced by the real positions measured from the model once it has loaded
+const lamp=[new THREE.Vector3(0.62,0.69,2.05),new THREE.Vector3(-0.62,0.69,2.05)];
+function lampCentres(ms,filt){ // body-space centres of the left (+x) and right (-x) halves of a set of lamp meshes (filt: object-space vertex test)
+ body.updateMatrixWorld(true);
+ const inv=new THREE.Matrix4().copy(body.matrixWorld).invert(),v=new THREE.Vector3(),o=new THREE.Vector3(),bb=[new THREE.Box3(),new THREE.Box3()];
+ ms.forEach(m=>{m.updateMatrixWorld(true);const mm=new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld),p=m.geometry.attributes.position;
+  for(let i=0;i<p.count;i++){o.fromBufferAttribute(p,i);if(filt&&!filt(o))continue;v.copy(o).applyMatrix4(mm);bb[v.x>0?0:1].expandByPoint(v);}});
+ return bb.map(b=>b.isEmpty()?null:b.getCenter(new THREE.Vector3()));
+}
+function setLamps(ms){if(!ms.length)return;lampCentres(ms).forEach((p,i)=>{if(p)lamp[i].copy(p);});}
+// rear licence-plate lamps: two small LED units on the tailgate's lower edge above the plate, faint, on with the lights
+const mPlate=new THREE.MeshStandardMaterial({color:0x2a2822,emissive:0xffecc2,emissiveIntensity:0,roughness:0.5});
+const plateMeshes=[],tailMeshes=[];let bmwRoot=null;
+function addPlateLights(){
+ [0.2,-0.2].forEach(x=>{const m=new THREE.Mesh(new THREE.BoxGeometry(0.075,0.02,0.012),mPlate);m.position.set(x,0.64,-2.128);body.add(m);plateMeshes.push(m);});
+}
+function collectEnv(){ // paint/wheel materials that carry the reflection map are dimmed by the time of day
+ const seen=new Set();envMats.length=0;
+ car.traverse(o=>{(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m&&m.envMap&&!seen.has(m)){seen.add(m);if(m.userData.e0===undefined){m.userData.e0=m.envMapIntensity;m.userData.envS=m.envMap;}envMats.push(m);}});});
+ setRefl();envMats.forEach(m=>m.envMapIntensity=m.userData.e0);todKey++;
+}
+const stars=(()=>{const n=650,a=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const u=Math.random()*Math.PI*2,y=0.03+Math.random()*0.97,r=Math.sqrt(1-y*y);a[i*3]=Math.cos(u)*r*1000;a[i*3+1]=y*1000;a[i*3+2]=Math.sin(u)*r*1000;}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));
+ const p=new THREE.Points(g,new THREE.PointsMaterial({color:0xdfe8ff,size:1.2,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false,fog:false}));
+ p.frustumCulled=false;p.visible=false;scene.add(p);return p;})();
+// ---------- Time of day: N next, Shift+N previous (TIME buttons on touch). Changes blend over ~1.6 s. ----------
+// f: sky photo. el / az: sun (or moon) elevation and azimuth in degrees; se / sun: strength and colour of direct sun light; sk: sky brightness;
+// vis: visibility in metres; dark: how dark it is (drives lamps, headlight visibility, HUD colour); exp: exposure of the normal cameras
+const TOD=[
+ {n:'Dawn',f:'dawn',el:2.5,az:60,sun:[1,0.58,0.36],se:0.9,sk:0.15,vis:3200,dark:0.25,stars:0,exp:1.5},
+ {n:'Morning',f:'morning',el:29,az:100,sun:[1,0.94,0.85],se:4.2,sk:0.24,vis:7000,dark:0,stars:0,exp:0.95},
+ {n:'Noon',f:'noon',el:48,az:180,sun:[1,0.98,0.94],se:4.8,sk:0.30,vis:9000,dark:0,stars:0,exp:0.8},
+ {n:'Afternoon',f:'afternoon',el:37.9,az:314,sun:[1,0.95,0.87],se:4.4,sk:0.30,vis:7500,dark:0,stars:0,exp:0.85},
+ {n:'Golden hour',f:'golden',el:6.1,az:330,sun:[1,0.62,0.31],se:3.0,sk:0.17,vis:5000,dark:0.05,stars:0,exp:1.2},
+ {n:'Dusk',f:'dusk',el:2.4,az:345,sun:[1,0.42,0.26],se:0.5,sk:0.10,vis:4000,dark:0.55,stars:0.1,exp:1.6},
+ {n:'Night',f:'night',el:13.8,az:200,sun:[0.62,0.74,1],se:0.03,sk:0.0030,vis:4500,dark:1,stars:0.8,exp:2.1}];
+const TOD_N=['el','se','sk','vis','dark','stars','exp'],TOD_V=['sun'];
+let todI=3,todT=1,todKey=0,beamOn=0;const todCur=JSON.parse(JSON.stringify(TOD[todI])),todFrom={};
+function setTime(d){todI=(todI+d+TOD.length)%TOD.length;Object.assign(todFrom,JSON.parse(JSON.stringify(todCur)));todT=0;skyTo(TOD[todI]);showNote('TIME: '+TOD[todI].n);}
+function applyTod(){const c=todCur,el=c.el*Math.PI/180,az=c.az*Math.PI/180;
+ SUN_DIR.set(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az)).normalize();
+ applyWorldLight(c); // sun, sky light, fog and weather (world.js)
+ stars.material.opacity=c.stars*(1-WX.rain);stars.visible=c.stars*(1-WX.rain)>0.02;
+ envMats.forEach(m=>m.envMapIntensity=m.userData.e0);
+ nightT=c.dark;renderer.toneMappingExposure=c.exp*(1+0.5*WX.rain*(1-c.dark));
+ document.body.classList.toggle('night',c.dark>0.5);const hex='#'+scene.background.getHexString();document.body.style.background=hex;
+ if(todT>=1){const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=hex;}
+ todKey++;}
+function timeOfDay(fd){
+ if(todT<1){todT=Math.min(1,todT+fd/1.6);const a=todT*todT*(3-2*todT),to=TOD[todI];
+  TOD_N.forEach(k=>todCur[k]=todFrom[k]+(to[k]-todFrom[k])*a);
+  todCur.az=todFrom.az+(((to.az-todFrom.az)%360+540)%360-180)*a;             // shortest way round
+  TOD_V.forEach(k=>{todCur[k]=todFrom[k].map((v,i)=>v+(to[k][i]-v)*a);});
+  applyTod();}
+ if(RC.w>0)stars.visible=false;else stars.visible=stars.material.opacity>0.02; // no dashcam picks up stars
+ stars.position.copy(cam.position);sky.position.copy(cam.position);
+}
+// Dipped beam (ECE R112 style, UK/left-hand-traffic): flat cut-off 1 % below horizontal on the right (oncoming side),
+// 15 degree kick-up on the left (kerb side), hot-spot just under the cut-off, wide foreground spread, ~70 m reach from a 0.7 m lamp height.
+// Evaluated per pixel on the ground and walls from the real lamp positions / body orientation, so it dips and rolls with the body.
+const BU={uLamp:{value:[new THREE.Vector3(),new THREE.Vector3()]},uF:{value:new THREE.Vector3(0,0,1)},uL:{value:new THREE.Vector3(1,0,0)},uU:{value:new THREE.Vector3(0,1,0)},uK:{value:0},uT:{value:new THREE.Vector3(1.0,0.96,0.88)}};
+const BEAM_GLSL=`
+uniform vec3 uLamp[2];uniform vec3 uF;uniform vec3 uL;uniform vec3 uU;uniform float uK;uniform vec3 uT;
+varying vec3 vBW;varying vec3 vBN;
+float beamI(float h,float v){ // luminous intensity (cd) toward horizontal angle h (+ = left) and vertical angle v (+ = up), degrees from the lamp axis
+ float cut=-0.57+min(0.268*max(h,0.0),1.5);
+ float k=1.0-smoothstep(cut-0.2,cut+0.12,v);
+ float a=(h-2.5)/8.0,b=(v-(cut-1.1))/2.1;
+ float c=h/20.0,d=(v+4.5)/7.0;
+ float up=exp(-max(v-cut,0.0)/1.2)*exp(-0.5*h*h/900.0);
+ return (26000.0*exp(-0.5*(a*a+b*b))+3000.0*exp(-0.5*(c*c+d*d)))*k+250.0*up*(1.0-k);
+}
+float beamE(vec3 P,vec3 N){ // illuminance (lux) at P with surface normal N from both lamps
+ float E=0.0;
+ for(int i=0;i<2;i++){
+  vec3 v=P-uLamp[i];float f=dot(v,uF);
+  if(f>0.3){float d2=dot(v,v);
+   float h=degrees(atan(dot(v,uL),f)),vv=degrees(atan(dot(v,uU),f));
+   E+=beamI(h,vv)*max(dot(N,-v)*inversesqrt(d2),0.0)/d2;}
+ }
+ return E;
+}`;
+worldPatch(ground.material,'ground');worldPatch(wm,'concrete');
+
+// headlights: the L key, except for lighting tests on the 4C (window.A4L.force)
+function headOn(){const f=window.A4L&&window.A4L.force;return(f&&MODE_LIST[modeI]==='a4c')?!!f.head:s.lights;}
+function beam(fd){
+ car.updateMatrixWorld(true);const m=body.matrixWorld;
+ BU.uLamp.value[0].copy(lamp[0]).applyMatrix4(m);BU.uLamp.value[1].copy(lamp[1]).applyMatrix4(m);
+ BU.uF.value.set(0,0,1).transformDirection(m);BU.uL.value.set(1,0,0).transformDirection(m);BU.uU.value.set(0,1,0).transformDirection(m);
+ beamOn+=((headOn()?1:0)-beamOn)*(1-Math.exp(-fd*12)); // lamp warm-up
+ mPlate.emissiveIntensity=0.5*beamOn;                  // faint plate light
+ BU.uK.value=beamOn*(0.04+0.96*nightT);                 // washed out in daylight
+}
+
+// ---------- Low-poly fallback car (hidden once the M140i model has loaded) ----------
+const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
+// contact shadow / ambient occlusion patch under the car (the sun shadow alone leaves the tyres looking pasted on)
+const blob=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,8,64,64,62);g.addColorStop(0,'rgba(0,0,0,0.6)');g.addColorStop(0.55,'rgba(0,0,0,0.3)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);
+ const b=new THREE.Mesh(new THREE.PlaneGeometry(3.0,5.8),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+ b.rotation.x=-Math.PI/2;b.position.y=0.015;b.renderOrder=1;car.add(b);return b;})();
+const wheelAO=[0,1,2,3].map(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),blob.material);m.rotation.x=-Math.PI/2;m.position.y=0.017;m.renderOrder=1;car.add(m);return m;});
+// live reflections: a small cube camera on the car, refreshed every few frames (R toggles; off by default on touch devices)
+let liveRefl=!(('ontouchstart' in window)||navigator.maxTouchPoints>0),reflFrame=0,reflRT=null,reflCam=null;
+try{reflRT=new THREE.WebGLCubeRenderTarget(TOUCH?128:256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});reflCam=new THREE.CubeCamera(0.3,5000,reflRT);}catch(e){console.warn('live reflections unavailable',e);liveRefl=false;}
+let reflKey=-1,reflFace=0;
+function setRefl(){envMats.forEach(m=>{const e=reflRT?reflRT.texture:m.userData.envS;if(m.envMap!==e){m.envMap=e;m.needsUpdate=true;}});}
+function updateRefl(){ // one side of the reflection cube per call, so the cost is spread evenly instead of six scene renders in one frame
+ if(!reflCam||!envMats.length)return;
+ const full=reflKey!==todKey&&reflFrame<60;
+ if(!liveRefl&&reflFrame>60&&todKey===reflKey&&reflFace===0)return;   // frozen snapshot when off; it still refreshes when the light changes
+ if(reflFace===0)reflKey=todKey;
+ const tm=renderer.toneMapping,rt0=renderer.getRenderTarget(),au=renderer.shadowMap.autoUpdate;
+ try{reflCam.position.set(s.X,0.9,s.Z);reflCam.updateMatrixWorld(true);sky.position.copy(reflCam.position);car.visible=false;skMesh.visible=smoke.visible=false;worldCapture(true);
+  renderer.toneMapping=THREE.NoToneMapping;renderer.shadowMap.autoUpdate=false;            // the capture stays linear HDR
+  for(let i=full?0:reflFace;i<(full?6:reflFace+1);i++){reflRT.texture.generateMipmaps=i===5;renderer.setRenderTarget(reflRT,i);renderer.render(scene,reflCam.children[i]);}
+  reflFace=full?0:(reflFace+1)%6;}
+ catch(e){console.warn('live reflections disabled',e);liveRefl=false;reflCam=null;reflRT=null;setRefl();}
+ renderer.setRenderTarget(rt0);renderer.shadowMap.autoUpdate=au;renderer.toneMapping=tm;worldCapture(false);
+ car.visible=true;skMesh.visible=smoke.visible=true;sky.position.copy(cam.position);
+}
+const mWhite=new THREE.MeshStandardMaterial({color:0xf1f1ef,roughness:0.35,metalness:0.1}),
+ mGlass=new THREE.MeshStandardMaterial({color:0x101418,roughness:0.1,metalness:0.3}),
+ mBlack=new THREE.MeshStandardMaterial({color:0x0b0b0b,roughness:0.8}),
+ mRim=new THREE.MeshStandardMaterial({color:0xb9bdc1,roughness:0.3,metalness:0.8});
+function prof(pts,depth,mat){const sh=new THREE.Shape();pts.forEach((p,i)=>i?sh.lineTo(p[0],p[1]):sh.moveTo(p[0],p[1]));
+ const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false});g.translate(0,0,-depth/2);g.rotateY(-Math.PI/2);
+ const m=new THREE.Mesh(g,mat);m.castShadow=true;return m;}
+body.add(prof([[-2.14,0.3],[2.15,0.3],[2.18,0.6],[2.02,0.8],[0.8,0.93],[-1.0,0.95],[-2.1,0.98],[-2.15,0.7]],1.7,mWhite));
+body.add(prof([[0.75,0.93],[0.2,1.4],[-1.0,1.42],[-1.9,1.02],[-1.9,0.93]],1.5,mGlass));
+const roof=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.04,1.3),mWhite);roof.position.set(0,1.42,-0.4);body.add(roof);
+const box=(w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);body.add(o);return o;};
+box(0.17,0.12,0.03,0.1,0.58,2.18,mBlack);box(0.17,0.12,0.03,-0.1,0.58,2.18,mBlack);box(0.9,0.14,0.03,0,0.37,2.17,mBlack);
+const mHead=new THREE.MeshStandardMaterial({color:0xdde,emissive:0xffffee,emissiveIntensity:0}),
+ mTail=new THREE.MeshStandardMaterial({color:0x5a0000,emissive:0xff0000,emissiveIntensity:0.15});
+[mWhite,mGlass,mBlack,mRim,mHead,mTail,mPlate].forEach(m=>{m.color.convertSRGBToLinear();m.emissive.convertSRGBToLinear();});
+box(0.36,0.1,0.05,0.6,0.72,2.14,mHead);box(0.36,0.1,0.05,-0.6,0.72,2.14,mHead);
+box(0.38,0.12,0.05,0.62,0.82,-2.14,mTail);box(0.38,0.12,0.05,-0.62,0.82,-2.14,mTail);
+const wheelGroups=W.map(w=>{
+ const g=new THREE.Group(),sp=new THREE.Group();g.add(sp);g.position.set(w.y,R,w.x);
+ const t=new THREE.Mesh(new THREE.CylinderGeometry(R,R,0.205,24),mBlack);t.rotation.z=Math.PI/2;t.castShadow=true;
+ const r=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.21,5),mRim);r.rotation.z=Math.PI/2;sp.add(t,r);car.add(g);
+ const arch=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,0.01,20),mBlack);arch.rotation.z=Math.PI/2;
+ arch.position.set(Math.sign(w.y)*0.852,R,w.x);car.add(arch);
+ return {g,sp};});
+
+// ---------- BMW M140i model (visual only: same body/wheel groups, no physics involved) ----------
+// Model by Ddiaz Design, CC BY 4.0: https://sketchfab.com/3d-models/2018-bmw-m140i-24f09cc46773424fb2a3922427f1c37d
+// The low-poly car above stays as a fallback and is hidden once the model has loaded.
+const lowPoly=[...body.children,...car.children.filter(c=>c!==body&&c!==blob&&!wheelAO.includes(c))];
+// ---------- Lamp glow: camera-facing additive sprites at the lamps (a cheap stand-in for bloom; strongest in the dark) ----------
+const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
+ g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.18,'rgba(255,255,255,0.5)');g.addColorStop(0.5,'rgba(255,255,255,0.12)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
+const GL={};let glowKey='bmw';
+function setGlowSet(key,head,tail){if(GL[key])return;
+ const mk=(pts,col,sz,dz)=>pts.map(p=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:col,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0,fog:true}));
+  sp.position.copy(p).add(new THREE.Vector3(0,0,dz));sp.scale.setScalar(sz);sp.visible=false;sp.renderOrder=3;body.add(sp);return sp;});
+ GL[key]={head:mk(head,0xfff2dc,0.85,0.07),tail:mk(tail,0xff2a1a,0.5,-0.07)};}
+setGlowSet('bmw',[new THREE.Vector3(0.6,0.72,2.14),new THREE.Vector3(-0.6,0.72,2.14)],[new THREE.Vector3(0.62,0.82,-2.14),new THREE.Vector3(-0.62,0.82,-2.14)]);
+function updateGlows(){const dv=(0.3+0.7*nightT)*(1-0.72*RC.w); // the simulated camera makes its own glare
+ for(const k in GL){let h=0,t=0;
+  if(k===glowKey){if(k==='a4'){h=A4L.head;t=0.35*A4L.run+A4L.brake;}else{h=beamOn;t=(s.ped>0.05?1:0)+(s.lights?0.35:0);}}
+  GL[k].head.forEach(sp=>{sp.visible=h>0.01;sp.material.opacity=Math.min(1,h*dv);});
+  GL[k].tail.forEach(sp=>{sp.visible=t>0.01;sp.material.opacity=Math.min(1,t*dv*0.7);});}}
+let envShared=null;
+function makeEnv(){if(envShared)return envShared; // static reflection map of the same sky (used when live reflections are off, and as the fallback)
+ const es=new THREE.Scene(),m=skyMat();es.add(new THREE.Mesh(new THREE.SphereGeometry(50,32,16),m));
+ try{const pm=new THREE.PMREMGenerator(renderer),tm=renderer.toneMapping;renderer.toneMapping=THREE.NoToneMapping;const tx=pm.fromScene(es,0.04).texture;renderer.toneMapping=tm;pm.dispose();return envShared=tx;}
+ catch(e){console.warn('reflection map unavailable',e);return null;}
+}
+function splitWheels(geo,zMid){ // one merged mesh holds all 4 wheels -> 4 geometries (FL,FR,RL,RR by x>0 / z>0)
+ const g=geo.index?geo.toNonIndexed():geo,names=Object.keys(g.attributes),pos=g.attributes.position,out=[{},{},{},{}];
+ names.forEach(n=>out.forEach(o=>o[n]=[]));
+ for(let t=0;t<pos.count;t+=3){
+  const cx=(pos.getX(t)+pos.getX(t+1)+pos.getX(t+2))/3,cz=(pos.getZ(t)+pos.getZ(t+1)+pos.getZ(t+2))/3;
+  const q=(cz>zMid?0:2)+(cx>0?0:1);
+  names.forEach(n=>{const a=g.attributes[n],s=a.itemSize;for(let k=0;k<3;k++)for(let j=0;j<s;j++)out[q][n].push(a.array[(t+k)*s+j]);});
+ }
+ return out.map(o=>{const b=new THREE.BufferGeometry();names.forEach(n=>b.setAttribute(n,new THREE.Float32BufferAttribute(o[n],g.attributes[n].itemSize)));return b;});
+}
+gltfLoader().load('bmw-m140i.glb',gltf=>{
+ const oldWG=wheelGroups.slice(),addedG=[];
+ try{
+ const root=gltf.scene,env=makeEnv(),seen=new Set();
+ root.scale.setScalar(100);          // model is authored in cm-scaled nodes -> metres (4.33 m long, 2.69 m wheelbase)
+ root.position.z=1.331;              // model front axle -> sim front axle (A_=1.345 ahead of the centre)
+ root.updateMatrixWorld(true);
+ const wheelParts={Rim:[],Tyres:[],Break:[],Calipers:[]},drop=[];
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  const tag=Object.keys(wheelParts).find(k=>o.name.includes('_'+k+'_'));
+  if(tag){const g=o.geometry.clone().applyMatrix4(o.matrixWorld);wheelParts[tag].push({g,m:o.material});drop.push(o);return;}
+  const m=o.material,n=m.name;
+  if(n==='iWhite_Glow1'){o.material=mHead;headMeshes.push(o);}
+  else if(n==='iRed_Glow1'){o.material=mTail;tailMeshes.push(o);}
+  else if(!seen.has(m)){
+   seen.add(m);
+   
+   m.envMap=env;m.envMapIntensity=0.9;
+   if(n==='iBody1'){ // body paint: Estoril blue with a clearcoat
+    const p=new THREE.MeshPhysicalMaterial({color:new THREE.Color(0.0,0.15,0.52).convertSRGBToLinear(),metalness:0.55,roughness:0.32,clearcoat:1,clearcoatRoughness:0.06,envMap:env,envMapIntensity:1.0});
+    p.name=n;seen.add(p);o.material=p;
+   }
+   if(n==='iBody_Dark_Metallic1'){m.color.setRGB(0.03,0.03,0.036).convertSRGBToLinear();m.metalness=0.4;m.roughness=0.45;} // panel-gap / diffuser filler: dark, not silver
+   if(m.transparent||m.alphaMode==='BLEND'){m.transparent=true;m.depthWrite=false;}
+  }
+  if(o.material.transparent){o.renderOrder=2;o.castShadow=false;}else{o.castShadow=true;o.receiveShadow=true;}
+ });
+ drop.forEach(o=>o.parent.remove(o));
+ // Wheels: split the merged rim/tyre/disc/caliper meshes into four hubs and attach them like the old wheels
+ const zMid=0,tyre=splitWheels(wheelParts.Tyres[0].g,zMid),rim=splitWheels(wheelParts.Rim[0].g,zMid),
+  disc=splitWheels(wheelParts.Break[0].g,zMid),cal=splitWheels(wheelParts.Calipers[0].g,zMid);
+ const fix=m=>{if(seen.has(m))return;seen.add(m);m.envMap=env;m.envMapIntensity=0.9;};
+ Object.values(wheelParts).forEach(a=>fix(a[0].m));
+ for(let i=0;i<4;i++){
+  tyre[i].computeBoundingBox();const bb=tyre[i].boundingBox,cen=bb.getCenter(new THREE.Vector3());
+  const g=new THREE.Group(),sp=new THREE.Group();g.position.copy(cen);g.add(sp);
+  const add=(geo,mat,parent)=>{geo.translate(-cen.x,-cen.y,-cen.z);const m=new THREE.Mesh(geo,mat);m.castShadow=true;parent.add(m);};
+  add(tyre[i],wheelParts.Tyres[0].m,sp);add(rim[i],wheelParts.Rim[0].m,sp);add(disc[i],wheelParts.Break[0].m,sp);
+  add(cal[i],wheelParts.Calipers[0].m,g);           // calipers steer with the wheel but do not spin
+  car.add(g);addedG.push(g);wheelGroups[i]={g,sp}; // index order matches W: FL,FR,RL,RR
+ }
+ tuneCar('m140',root,wheelGroups);body.add(root);bmwRoot=root;
+ lowPoly.forEach(o=>o.visible=false);
+ setLamps(headMeshes);collectEnv();addPlateLights();
+ {const t=lampCentres(tailMeshes);GL.bmw.head.forEach((sp,i)=>sp.position.copy(lamp[i]).add(new THREE.Vector3(0,0,0.07)));if(t[0]&&t[1])GL.bmw.tail.forEach((sp,i)=>sp.position.copy(t[i]).add(new THREE.Vector3(0,0,-0.07)));}
+ window.__modelReady=true;
+ }catch(e){ // anything unexpected: restore the low-poly car untouched
+  console.warn('M140i model setup failed, using low-poly fallback',e);
+  addedG.forEach(g=>car.remove(g));oldWG.forEach((w,i)=>wheelGroups[i]=w);window.__modelReady='failed';
+ }
+},undefined,err=>{console.warn('M140i model failed to load, using low-poly fallback',err);window.__modelReady='failed';});
+
+// ---------- 2018 BMW M6 GT3 (model only; no working lights yet) ----------
+// Model: "2018 BMW M6 GT3" by Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial, share-alike): https://sketchfab.com/3d-models/2018-bmw-m6-gt3-783f76d476f8477ab3e63928bc70fc00
+let m6Root=null,m6Wheels=null,m6Ready=false,m6Failed=false,m6Loading=false,activeWheels=wheelGroups,noteT=0;
+let a4Root=null,a4Wheels=null,a4Ready=false,a4Failed=false,a4Loading=false;
+let poRoot=null,poWheels=null,poReady=false,poFailed=false,poLoading=false;
+function showNote(t){const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeout(noteT);noteT=setTimeout(()=>n.style.opacity=0,2600);}
+function showCar(){
+ const mk=MODE_LIST[modeI],isM6=mk==='m6',isA4=mk==='a4c',isPo=mk==='porsche',useM6=isM6&&m6Ready,useA4=isA4&&a4Ready,usePo=isPo&&poReady,useGT=useM6||useA4||usePo;
+ if(window.__modelReady===true){if(bmwRoot)bmwRoot.visible=!useGT;wheelGroups.forEach(w=>w.g.visible=!useGT);}
+ else lowPoly.forEach(o=>o.visible=!useGT);
+ plateMeshes.forEach(m=>m.visible=!useGT);
+ if(m6Root){m6Root.visible=useM6;m6Wheels.forEach(w=>w.g.visible=useM6);}
+ if(a4Root){a4Root.visible=useA4;a4Wheels.forEach(w=>w.g.visible=useA4);}
+ if(poRoot){poRoot.visible=usePo;poWheels.forEach(w=>w.g.visible=usePo);}
+ activeWheels=usePo?poWheels:useA4?a4Wheels:useM6?m6Wheels:wheelGroups;
+ glowKey=useA4?'a4':useM6?'m6':usePo?'po':'bmw';
+ blob.scale.set(SHD[0]/1.8,SHD[1]/4.33,1);wheelAO.forEach(m=>m.scale.set(SHD[2]*1.9,0.8,1));
+ $('credit').textContent=usePo?'3D model: Porsche 911 RAUH-Welt by autoNgraphic (CC BY 4.0)':useA4?'3D model: 2014 Alfa Romeo 4C Launch Edition (MY15) by Ddiaz Design (CC BY-NC-SA 4.0)':useM6?'3D model: 2018 BMW M6 GT3 by Ddiaz Design (CC BY-NC-SA 4.0)':'3D model: 2018 BMW M140i by Ddiaz Design (CC BY 4.0)';
+ if(isM6&&!m6Ready)showNote(m6Failed?'M6 GT3 model failed to load (physics active)':'M6 GT3 model loading… (physics active)');
+ if(isA4&&!a4Ready&&!a4Failed)loadA4();
+ if(isPo&&!poReady&&!poFailed)loadPo();
+ if(isPo&&!poReady)showNote(poFailed?'911 model failed to load (physics active)':'911 model loading… (physics active)');
+ if(isA4&&!a4Ready)showNote(a4Failed?'4C model failed to load (physics active)':'4C model loading… (physics active)');
+ // headlamp optical centres for the road beam: the 4C uses its own bi-halogen projector positions (halogen colour), the BMWs their measured ones
+ const lmk=useA4?'a4':useM6?'m6':usePo?'po':'bmw';
+ if(lmk!==lampCur){
+  if(lampCur==='bmw')lampSave=[lamp[0].clone(),lamp[1].clone()];
+  if(lmk==='bmw'){lamp[0].copy(lampSave[0]);lamp[1].copy(lampSave[1]);BU.uT.value.set(1.0,0.96,0.88);}
+  else if(lmk==='a4'){const zo=MODES.a4c.A_-1.112;lamp[0].set(0.6475,0.552,1.5845+zo);lamp[1].set(-0.6475,0.552,1.5845+zo);BU.uT.value.set(1.0,0.89,0.70);}
+  else{const L0=LAMPS[lmk];lamp[0].copy(L0.head[0]);lamp[1].copy(L0.head[1]);BU.uT.value.set(...L0.col);}
+  lampCur=lmk;}
+}
+let lampCur='bmw',lampSave=null;
+// headlamp / tail-lamp centres (body space) of the two cars whose models have no switchable lamps: road beam and lamp glow only
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z),pairL=(x,y,z)=>[V3(x,y,z),V3(-x,y,z)];
+const LAMPS={m6:{head:pairL(0.64,0.595,2.32),tail:pairL(0.65,0.81,-2.20),col:[1.0,0.97,0.92]},po:{head:pairL(0.60,0.605,2.07),tail:pairL(0.575,0.45,-1.80),col:[1.0,0.90,0.74]}};
+function loadM6(){
+ if(m6Loading)return;
+ if(window.__modelReady===undefined){setTimeout(loadM6,400);return;}   // let the M140i finish first
+ m6Loading=true;
+ gltfLoader().load('m6gt3.glb',gltf=>{
+  try{setupM6(gltf);}catch(e){console.warn('M6 model setup failed',e);m6Failed=true;showCar();}
+ },undefined,err=>{console.warn('M6 model failed to load',err);m6Failed=true;showCar();});
+}
+function setupM6(gltf){
+ const root=gltf.scene,env=makeEnv(),seen=new Set(),drop=[],P={tyre:[[],[],[],[]],rim:[[],[],[],[]],disc:[[],[],[],[]],cal:[[],[],[],[]]};
+ root.scale.setScalar(100);                      // nodes carry a 0.01 scale -> metres
+ root.position.z=MODES.m6.A_-1.5038;             // model front axle (z=+1.5038) -> sim front axle (A_ ahead of the CoG)
+ root.position.y=0.03;                           // tyre bottoms sit ~3 cm below the model origin
+ root.updateMatrixWorld(true);
+ const fix=m=>{if(seen.has(m))return;seen.add(m);m.envMap=env;m.envMapIntensity=0.8;
+  if(m.transmission){m.transmission=0;m.transparent=true;m.depthWrite=false;}
+  if(m.transparent)m.depthWrite=false;};
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  const nm=o.name;
+  if(/BONNETCAM/.test(nm)){drop.push(o);return;}   // duplicate body/hood variants with a camera mount
+  const tag=/CALIPER/.test(nm)?'cal':/TYRE/.test(nm)?'tyre':/ROTOR/.test(nm)?'disc':(/WHEEL_mm/.test(nm)&&!/STEERING/.test(nm))?'rim':null;
+  if(tag){const g=o.geometry.clone().applyMatrix4(o.matrixWorld);g.computeBoundingBox();const c=g.boundingBox.getCenter(new THREE.Vector3());
+   P[tag][(c.z>0?0:2)+(c.x>0?0:1)].push({g,m:o.material});drop.push(o);return;}
+  (Array.isArray(o.material)?o.material:[o.material]).forEach(fix);
+  if(o.material.transparent){o.renderOrder=2;o.castShadow=false;}else{o.castShadow=true;o.receiveShadow=true;}
+ });
+ drop.forEach(o=>o.parent.remove(o));
+ // wheels: each hub = tyre + rim + disc (spin) with the caliper on the steering group (no spin). Centre and spin axis come from the tyre geometry.
+ const wheels=[];
+ for(let i=0;i<4;i++){
+  if(!P.tyre[i].length||!P.rim[i].length)throw new Error('wheel '+i+' parts not found');
+  const cen=new THREE.Vector3(),axis=new THREE.Vector3(1,0,0),AX=P.disc[i].length?P.disc[i]:P.tyre[i]; // the brake rotor is a thin, perfectly concentric disc: its centre and normal are the true axle line
+  {let n=0;const cv=[0,0,0,0,0,0];
+   AX.forEach(p=>{const a=p.g.attributes.position;for(let k=0;k<a.count;k++){cen.x+=a.getX(k);cen.y+=a.getY(k);cen.z+=a.getZ(k);n++;}});
+   cen.multiplyScalar(1/n);
+   AX.forEach(p=>{const a=p.g.attributes.position;for(let k=0;k<a.count;k++){const x=a.getX(k)-cen.x,y=a.getY(k)-cen.y,z=a.getZ(k)-cen.z;cv[0]+=x*x;cv[1]+=y*y;cv[2]+=z*z;cv[3]+=x*y;cv[4]+=x*z;cv[5]+=y*z;}});
+   const tr=cv[0]+cv[1]+cv[2],mm=[tr-cv[0],-cv[3],-cv[4],-cv[3],tr-cv[1],-cv[5],-cv[4],-cv[5],tr-cv[2]];
+   let v=[1,0.01,0.01];for(let it=0;it<60;it++){const w=[mm[0]*v[0]+mm[1]*v[1]+mm[2]*v[2],mm[3]*v[0]+mm[4]*v[1]+mm[5]*v[2],mm[6]*v[0]+mm[7]*v[1]+mm[8]*v[2]],l=Math.hypot(w[0],w[1],w[2])||1;v=[w[0]/l,w[1]/l,w[2]/l];}
+   if(v[0]<0)v=[-v[0],-v[1],-v[2]];axis.set(v[0],v[1],v[2]);}
+  const g=new THREE.Group(),sp=new THREE.Group();g.position.copy(cen);g.add(sp);
+  const add=(p,parent)=>{fix(p.m);p.g.translate(-cen.x,-cen.y,-cen.z);const mesh=new THREE.Mesh(p.g,p.m);mesh.castShadow=true;parent.add(mesh);};
+  P.tyre[i].forEach(p=>add(p,sp));P.rim[i].forEach(p=>add(p,sp));P.disc[i].forEach(p=>add(p,sp));P.cal[i].forEach(p=>add(p,g));
+  car.add(g);wheels.push({g,sp,axis});
+ }
+ root.visible=false;wheels.forEach(w=>w.g.visible=false);
+ tuneCar('m6',root,wheels);body.add(root);setGlowSet('m6',LAMPS.m6.head,LAMPS.m6.tail);m6Root=root;m6Wheels=wheels;m6Ready=true;
+ collectEnv();showCar();
+}
+setTimeout(loadM6,300);
+
+// ---------- 2014 Alfa Romeo 4C Launch Edition (MY15): model, physics mode and working lights ----------
+// Model: "2014 Alfa Romeo 4C Launch Edition (MY15)" by Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial, share-alike): https://sketchfab.com/3d-models/2014-alfa-romeo-4c-launch-edition-my15-b7b7be7d4da74ff6b5a7526f60427b0b
+// Loaded the first time the mode is selected (P), so the other modes start exactly as before.
+// Lighting state: head = bi-halogen projectors + 5 LED daytime bullets per side, run = rear LED ring (outer) + number-plate lamps, brake = brake pedal.
+// Each is a smoothed 0..1 intensity and they are independent (braking never switches the running lights off). window.A4L.force={head,run,brake} (0/1) overrides
+// the real state for lighting tests; set it back to null for normal driving.
+const A4L={head:0,run:0,brake:0,force:null};window.A4L=A4L;
+const A4U={uHead:{value:0},uRun:{value:0},uBrake:{value:0}};
+const a4Spill=new THREE.PointLight(0xff2210,0,6,2); // intensities below are in candela (physically correct lights)
+a4Spill.position.set(0,0.35,-3.1);body.add(a4Spill); // the only supplementary lamp: faint red spill behind the car
+function loadA4(){
+ if(a4Loading)return;
+ if(window.__modelReady===undefined||!(m6Ready||m6Failed)){setTimeout(loadA4,400);return;}   // let the other models finish first
+ a4Loading=true;
+ gltfLoader().load('2014_alfa_romeo_4c_launch_edition_my15.glb',gltf=>{
+  try{setupA4(gltf);}catch(e){console.warn('4C model setup failed',e);a4Failed=true;showCar();}
+ },undefined,err=>{console.warn('4C model failed to load',err);a4Failed=true;showCar();});
+}
+// The model's exterior lamps are ONE mesh / ONE material (…LightA_Material1: base-colour atlas = texture 21 on UV0, emissive texture 22 on TEXCOORD_1).
+// The bundled GLTFLoader ignores emissive texCoord 1, so the lamp shader reads texture 22 itself through UV1 (copied to the vertex attribute aUvE).
+// Which lamp a fragment belongs to comes from where its UV1 lands in texture 22 (mapped against the real geometry, see README):
+//   FRONT (object-space z > 1):  white disc  u>0.55, 0.45<v<0.93  = bi-halogen projector lens    |  small white dot  u>0.8, v<0.22 = LED daytime-running bullet (5 per side)
+//   REAR  (z < -1.5, |x| < 0.8): ring area u,v < 0.66, centre (0.331,0.331): radius > 0.2 = the 20 outer red LED squares, radius < 0.2 = inner ring + centre cup
+//                                bars  0.665<u<0.81, v<0.41 (z < -1.9) = number-plate lamps    |  UV0 strip at y > 0.82, z < -1.8 = high-mounted brake lamp
+//   Everything else that shares the texture (amber side markers / indicators, housings, black LED dies) is not driven and stays dark.
+const A4_FRAG=`{
+ vec3 tE=texture2D(emissiveMap,vUvE).rgb;                       // raw texels of emissive texture 22
+ float lt=dot(tE,vec3(0.3,0.59,0.11)),lm=dot(pow(diffuseColor.rgb,vec3(0.4545)),vec3(0.3,0.59,0.11));
+ vec3 E=vec3(0.0);
+ if(vOP.z>1.0&&abs(vOP.x)<0.8){
+  float lens=step(0.55,vUvE.x)*step(0.45,vUvE.y)*step(vUvE.y,0.93);
+  float drl=step(0.80,vUvE.x)*step(vUvE.y,0.22);
+  E+=vec3(1.0,0.80,0.50)*pow(lt,1.3)*1.7*lens*uHead;             // halogen projector: warm white, hot centre
+  E+=vec3(0.90,0.95,1.0)*lt*2.4*drl*uHead;                       // LED bullet: cool white
+ }else if(vOP.z<-1.5&&abs(vOP.x)<0.8){
+  float ring=step(vUvE.x,0.662)*step(vUvE.y,0.662);
+  float d=length(vUvE-vec2(0.331,0.331));
+  float outer=ring*step(0.2,d),inner=ring*(1.0-step(0.2,d));
+  vec3 red=vec3(tE.r,tE.g*0.40,tE.b*0.45);                        // the texture's orange-red, pulled to Alfa red; the white-hot LED centres stay
+  E+=red*(outer*(0.42*uRun+1.25*uBrake)+inner*1.7*uBrake);        // outer ring = running + brake; inner ring/cup = brake only
+  float plate=step(0.665,vUvE.x)*step(vUvE.x,0.81)*step(vUvE.y,0.41)*step(vOP.z,-1.9);
+  E+=vec3(0.95,0.97,1.0)*lt*0.7*plate*uRun;                      // number-plate lamps
+  float hm=step(0.82,vOP.y)*step(vOP.z,-1.8);
+  E+=vec3(1.0,0.05,0.03)*(0.25+1.5*lm)*hm*(0.05*uRun+uBrake);    // high-mounted brake lamp, pattern from the base-colour atlas
+ }
+ totalEmissiveRadiance=pow(E,vec3(2.2));                        // the values above are display-referred; the renderer now works in linear
+}`;
+function a4Patch(mat){
+ mat.customProgramCacheKey=()=>'a4lights';
+ mat.onBeforeCompile=sh=>{
+  Object.assign(sh.uniforms,A4U);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aUvE;varying vec2 vUvE;varying vec3 vOP;')
+   .replace('#include <begin_vertex>','#include <begin_vertex>\nvUvE=aUvE;vOP=position;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uHead;uniform float uRun;uniform float uBrake;varying vec2 vUvE;varying vec3 vOP;')
+   .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+A4_FRAG);
+ };
+ mat.needsUpdate=true;
+}
+function a4Hub(geo){ // wheel centre and spin axis, fitted to the tyre's outer edge (the brake disc / dish would bias a whole-wheel fit and make the wheel wobble)
+ geo.computeBoundingBox();const a=geo.attributes.position,n=a.count;
+ let cen=geo.boundingBox.getCenter(new THREE.Vector3()),ax=new THREE.Vector3(1,0,0);
+ const axisOf=idx=>{const c=new THREE.Vector3();idx.forEach(i=>c.add(new THREE.Vector3(a.getX(i),a.getY(i),a.getZ(i))));c.multiplyScalar(1/idx.length);
+  const cv=[0,0,0,0,0,0];idx.forEach(i=>{const x=a.getX(i)-c.x,y=a.getY(i)-c.y,z=a.getZ(i)-c.z;cv[0]+=x*x;cv[1]+=y*y;cv[2]+=z*z;cv[3]+=x*y;cv[4]+=x*z;cv[5]+=y*z;});
+  const tr=cv[0]+cv[1]+cv[2],mm=[tr-cv[0],-cv[3],-cv[4],-cv[3],tr-cv[1],-cv[5],-cv[4],-cv[5],tr-cv[2]];
+  let v=[1,0.01,0.01];for(let it=0;it<80;it++){const w=[mm[0]*v[0]+mm[1]*v[1]+mm[2]*v[2],mm[3]*v[0]+mm[4]*v[1]+mm[5]*v[2],mm[6]*v[0]+mm[7]*v[1]+mm[8]*v[2]],l=Math.hypot(w[0],w[1],w[2])||1;v=[w[0]/l,w[1]/l,w[2]/l];}
+  if(v[0]<0)v=[-v[0],-v[1],-v[2]];return new THREE.Vector3(v[0],v[1],v[2]);};
+ const all=[];for(let i=0;i<n;i++)all.push(i);
+ for(let pass=0;pass<4;pass++){
+  const P=new THREE.Vector3(),rs=new Float32Array(n);let mx=0;
+  for(let i=0;i<n;i++){P.set(a.getX(i)-cen.x,a.getY(i)-cen.y,a.getZ(i)-cen.z);const d=P.dot(ax);rs[i]=P.addScaledVector(ax,-d).length();if(rs[i]>mx)mx=rs[i];}
+  const outer=all.filter(i=>rs[i]>mx*0.97);
+  ax=axisOf(outer);
+  // centre: midpoint of the outer ring's extent in the plane perpendicular to the axis, and along the axis
+  const u=new THREE.Vector3(0,1,0).cross(ax).normalize(),w=ax.clone().cross(u),lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  outer.forEach(i=>{P.set(a.getX(i),a.getY(i),a.getZ(i));const c=[P.dot(u),P.dot(w),P.dot(ax)];for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],c[k]);hi[k]=Math.max(hi[k],c[k]);}});
+  const m=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];
+  cen=u.clone().multiplyScalar(m[0]).addScaledVector(w,m[1]).addScaledVector(ax,m[2]);
+ }
+ return {cen,axis:ax};
+}
+function setupA4(gltf){
+ const C4=MODES.a4c,root=gltf.scene,env=makeEnv(),seen=new Set(),drop=[],lights=[],P={wheel:[[],[],[],[]],cal:[[],[],[],[]]};
+ root.scale.setScalar(100);                      // nodes carry a 0.01 scale -> metres (3.99 m long, 2.386 m wheelbase)
+ root.position.z=C4.A_-1.112;                    // model front axle (z=+1.112, rear axle -1.274) -> sim front axle (A_ ahead of the CoG)
+ root.position.y=0;                              // tyre bottoms sit on the model origin
+ root.updateMatrixWorld(true);
+ const zMid=root.position.z-0.081;               // between the model's axles
+ const fix=m=>{if(seen.has(m))return;seen.add(m);m.envMap=env;m.envMapIntensity=0.8;
+  if(m.transmission){m.transmission=0;m.transparent=true;m.depthWrite=false;}
+  if(m.transparent)m.depthWrite=false;};
+ const anc=o=>{let n=o.parent,s='';while(n){s+='|'+n.name;n=n.parent;}return s;};
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  const nm=o.name,tag=/3DWheel/.test(nm)?'wheel':/Calliper/.test(nm+anc(o))?'cal':null;
+  if(tag){const g=o.geometry.clone().applyMatrix4(o.matrixWorld);g.computeBoundingBox();const c=g.boundingBox.getCenter(new THREE.Vector3());
+   P[tag][(c.z>zMid?0:2)+(c.x>0?0:1)].push({g,m:o.material});drop.push(o);return;}
+  const mn=o.material.name;
+  (Array.isArray(o.material)?o.material:[o.material]).forEach(fix);
+  if(/LightA_Material1$/.test(mn)){lights.push(o);return;}   // the one exterior lamp mesh (the separate emissive interior material is not touched)
+  if(/Paint_Material1$/.test(mn)){ // body paint: Rosso Alfa with a clearcoat (the glTF paint is plain white)
+   const old=o.material,p=new THREE.MeshPhysicalMaterial({color:new THREE.Color(0.60,0.0,0.012).convertSRGBToLinear(),metalness:0.0,roughness:0.34,clearcoat:1,clearcoatRoughness:0.05,envMap:env,envMapIntensity:1.0,side:old.side});
+   p.name=old.name;seen.add(p);o.material=p;
+  }
+  if(o.material.transparent){o.renderOrder=/glass$|Window_Material1$/.test(mn)?3:2;o.castShadow=false;}else{o.castShadow=true;o.receiveShadow=true;}
+ });
+ drop.forEach(o=>o.parent.remove(o));
+ // lamps: one independent material instance (the shared original is left untouched); geometry, textures and UVs are the model's own
+ lights.forEach(o=>{
+  const mm=o.material.clone();mm.name='4C_Lights';
+  if(!mm.emissiveMap||!o.geometry.attributes.uv2)throw new Error('lamp mesh has no emissive map / TEXCOORD_1');
+  o.geometry.setAttribute('aUvE',o.geometry.attributes.uv2);
+  a4Patch(mm);o.material=mm;o.castShadow=false;o.receiveShadow=true;o.renderOrder=1;
+ });
+ // wheels: each hub = the model's wheel mesh (tyre + rim + disc, spins); the caliper sits on the steering group (no spin)
+ const wheels=[];
+ for(let i=0;i<4;i++){
+  if(!P.wheel[i].length)throw new Error('wheel '+i+' not found');
+  const h=a4Hub(P.wheel[i][0].g),g=new THREE.Group(),sp=new THREE.Group();g.position.copy(h.cen);g.add(sp);
+  const add=(p,parent)=>{fix(p.m);p.g.translate(-h.cen.x,-h.cen.y,-h.cen.z);const mesh=new THREE.Mesh(p.g,p.m);mesh.castShadow=true;parent.add(mesh);};
+  P.wheel[i].forEach(p=>add(p,sp));P.cal[i].forEach(p=>add(p,g));
+  car.add(g);wheels.push({g,sp,axis:h.axis});
+ }
+ root.visible=false;wheels.forEach(w=>w.g.visible=false);
+ tuneCar('a4c',root,wheels);body.add(root);a4Root=root;a4Wheels=wheels;a4Ready=true;
+ {const zo=C4.A_-1.112,t=lampCentres(lights,p=>p.z<-1.5&&Math.abs(p.x)<0.8);
+  setGlowSet('a4',[new THREE.Vector3(0.6475,0.552,1.5845+zo),new THREE.Vector3(-0.6475,0.552,1.5845+zo)],t[0]&&t[1]?t:[new THREE.Vector3(0.6,0.75,-1.9+zo),new THREE.Vector3(-0.6,0.75,-1.9+zo)]);}
+ collectEnv();showCar();
+}
+// ======== Porsche 911 Rauh-Welt (model only; no lights yet) ========
+// Model: "Porsche 911 RAUH-Welt [FREE]" by autoNgraphic, CC BY 4.0: https://sketchfab.com/3d-models/porsche-911-rauh-welt-free-0e1f5e1c0ddc4c3f88b8484461146a79
+// The file holds all four wheels as three merged meshes (brakes, rim, tyre); they are split by triangle position into four wheel groups. Model is ~13 % oversize, scaled to a real 964 (wheelbase 2.27 m).
+function loadPo(){
+ if(poLoading)return;
+ if(window.__modelReady===undefined||!(m6Ready||m6Failed)){setTimeout(loadPo,400);return;}
+ poLoading=true;
+ gltfLoader().load('porsche_911_rauh-welt_free.glb',gltf=>{
+  try{setupPo(gltf);}catch(e){console.warn('911 model setup failed',e);poFailed=true;showCar();}
+ },undefined,err=>{console.warn('911 model failed to load',err);poFailed=true;showCar();});
+}
+function splitWheelGeo(geo,zMid){ // geo is already in car space; returns 4 non-indexed geometries (FL FR RL RR; +x is car-left)
+ const pos=geo.attributes.position,nor=geo.attributes.normal,uv=geo.attributes.uv,uv2=geo.attributes.uv2,ix=geo.index?geo.index.array:null,nT=(ix?ix.length:pos.count)/3;
+ const out=[0,1,2,3].map(()=>({p:[],n:[],u:[],u2:[]}));
+ for(let t=0;t<nT;t++){const v=[0,1,2].map(k=>ix?ix[t*3+k]:t*3+k);
+  const cx=(pos.getX(v[0])+pos.getX(v[1])+pos.getX(v[2]))/3,cz=(pos.getZ(v[0])+pos.getZ(v[1])+pos.getZ(v[2]))/3;
+  const o=out[(cz>zMid?0:2)+(cx>0?0:1)];
+  for(const i of v){o.p.push(pos.getX(i),pos.getY(i),pos.getZ(i));if(nor)o.n.push(nor.getX(i),nor.getY(i),nor.getZ(i));if(uv)o.u.push(uv.getX(i),uv.getY(i));if(uv2)o.u2.push(uv2.getX(i),uv2.getY(i));}}
+ return out.map(o=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.p,3));if(o.n.length)g.setAttribute('normal',new THREE.Float32BufferAttribute(o.n,3));if(o.u.length)g.setAttribute('uv',new THREE.Float32BufferAttribute(o.u,2));if(o.u2.length)g.setAttribute('uv2',new THREE.Float32BufferAttribute(o.u2,2));return g;});
+}
+function setupPo(gltf){
+ const CP=MODES.porsche,root=gltf.scene,env=makeEnv(),seen=new Set(),SC=0.885;
+ root.scale.setScalar(SC);root.rotation.y=Math.PI;root.updateMatrixWorld(true);   // the model's nose is -z; the sim's is +z
+ const fix=m=>{if(seen.has(m))return;seen.add(m);m.envMap=env;m.envMapIntensity=0.8;
+  if(m.transmission){m.transmission=0;m.transparent=true;m.depthWrite=false;}
+  if(m.transparent)m.depthWrite=false;
+  // the Sketchfab export carries spec/gloss-derived metalness on painted and interior parts (renders as chalk-white mirror here): keep real metals, flatten the rest
+  const real=/chrome|mirror|exhaust|brakes|material_34|silver$/.test(m.name);if(!real){m.metalness=Math.min(m.metalness,m.name==='remap'?0.12:0.05);}else m.metalness=Math.min(m.metalness,0.85);
+  if(m.name==='remap'){m.roughness=0.34;m.metalness=0.1;}if(m.name==='interior_diffuse')m.roughness=0.8;
+  if(m.name==='glass'){m.color.setRGB(0.02,0.025,0.03).convertSRGBToLinear();m.metalness=0;}};
+ const anc=o=>{let n=o.parent,a=[];while(n){a.push(n.name);n=n.parent;}return a;};
+ const wm=[],drop=[];
+ root.traverse(o=>{if(!o.isMesh)return;
+  if(anc(o).includes('wheel')){const g=o.geometry.clone().applyMatrix4(o.matrixWorld);wm.push({g,m:o.material,n:o.name});drop.push(o);return;}
+  (Array.isArray(o.material)?o.material:[o.material]).forEach(fix);
+  if(o.material.transparent){o.renderOrder=2;o.castShadow=false;}else{o.castShadow=true;o.receiveShadow=true;}});
+ drop.forEach(o=>o.parent.remove(o));
+ const tyre=wm.find(w=>/tyre/.test(w.n));tyre.g.computeBoundingBox();const tb=tyre.g.boundingBox,zMid=(tb.min.z+tb.max.z)/2;
+ const parts=wm.map(w=>({m:w.m,n:w.n,gs:splitWheelGeo(w.g,zMid)}));
+ const cen=[0,1,2,3].map(i=>{const g=parts.find(q=>/tyre/.test(q.n)).gs[i];g.computeBoundingBox();return g.boundingBox.getCenter(new THREE.Vector3());});
+ const bot=Math.min(...[0,1,2,3].map(i=>parts.find(q=>/tyre/.test(q.n)).gs[i].boundingBox.min.y));
+ const zF=(cen[0].z+cen[1].z)/2,zR=(cen[2].z+cen[3].z)/2;
+ root.position.set(0,-bot,CP.A_-zF);root.updateMatrixWorld(true);
+ window.__poInfo={wb:zF-zR,trackF:Math.abs(cen[0].x-cen[1].x),trackR:Math.abs(cen[2].x-cen[3].x),tyreR:(cen[0].y-bot),len:null};
+ const off=new THREE.Vector3(0,-bot,CP.A_-zF),wheels=[];
+ for(let i=0;i<4;i++){
+  const g=new THREE.Group(),sp=new THREE.Group();g.position.copy(cen[i]).add(off);g.add(sp);
+  parts.forEach(q=>{fix(q.m);const geo=q.gs[i].clone();geo.translate(-cen[i].x,-cen[i].y,-cen[i].z);const mesh=new THREE.Mesh(geo,q.m);mesh.castShadow=true;(/brakes/.test(q.n)?g:sp).add(mesh);});
+  car.add(g);wheels.push({g,sp,axis:new THREE.Vector3(1,0,0)});}
+ root.visible=false;wheels.forEach(w=>w.g.visible=false);
+ tuneCar('porsche',root,wheels);body.add(root);setGlowSet('po',LAMPS.po.head,LAMPS.po.tail);poRoot=root;poWheels=wheels;poReady=true;collectEnv();showCar();
+}
+function a4Lighting(fd){
+ const on=a4Ready&&a4Root.visible,f=A4L.force,
+  tg=f||(on?{head:s.lights?1:0,run:s.lights?1:0,brake:s.braking?1:0}:{head:0,run:0,brake:0});
+ const a=(v,t,r)=>v+((t?1:0)-v)*(1-Math.exp(-fd*r));
+ A4L.head=a(A4L.head,tg.head,16);A4L.run=a(A4L.run,tg.run,30);A4L.brake=a(A4L.brake,tg.brake,70); // projectors warm up like the road beam, LEDs are near-instant
+ A4U.uHead.value=A4L.head;A4U.uRun.value=A4L.run;A4U.uBrake.value=A4L.brake;
+ a4Spill.intensity=on?4*(0.22*A4L.run+0.9*A4L.brake)*(0.08+0.92*nightT):0;
+}
+
+
+// ---------- Tyre marks and tyre smoke (from each wheel's sliding speed and load) ----------
+const SKN=4000,skPos=new Float32Array(SKN*12),skA=new Float32Array(SKN*4),skIdx=new Uint16Array(SKN*6);
+for(let i=0;i<SKN;i++){const b=i*4;skIdx.set([b,b+1,b+2,b+2,b+1,b+3],i*6);}
+const skGeo=new THREE.BufferGeometry();skGeo.setAttribute('position',new THREE.BufferAttribute(skPos,3).setUsage(THREE.DynamicDrawUsage));
+skGeo.setAttribute('aA',new THREE.BufferAttribute(skA,1).setUsage(THREE.DynamicDrawUsage));skGeo.setIndex(new THREE.BufferAttribute(skIdx,1));
+const skMesh=new THREE.Mesh(skGeo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,
+ vertexShader:'attribute float aA;varying float vA;void main(){vA=aA;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+ fragmentShader:'varying float vA;void main(){gl_FragColor=vec4(0.025,0.025,0.03,vA);}'}));
+skMesh.frustumCulled=false;skMesh.renderOrder=1;scene.add(skMesh);
+let skN=0;const skLast=[null,null,null,null];
+const SMN=500,smP=new Float32Array(SMN*3).fill(-50),smS=new Float32Array(SMN),smA=new Float32Array(SMN),sm=[...Array(SMN)].map(()=>({x:0,y:-50,z:0,vx:0,vy:0,vz:0,age:1,life:1,a0:0,s0:0}));
+const smGeo=new THREE.BufferGeometry();smGeo.setAttribute('position',new THREE.BufferAttribute(smP,3).setUsage(THREE.DynamicDrawUsage));
+smGeo.setAttribute('aS',new THREE.BufferAttribute(smS,1).setUsage(THREE.DynamicDrawUsage));smGeo.setAttribute('aA',new THREE.BufferAttribute(smA,1).setUsage(THREE.DynamicDrawUsage));
+const smMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uK:{value:600},uC:{value:new THREE.Vector3(0.8,0.8,0.82)}},
+ vertexShader:'attribute float aS,aA;uniform float uK;varying float vA;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);vA=aA;gl_PointSize=aS*uK/max(-mv.z,0.1);gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'uniform vec3 uC;varying float vA;void main(){vec2 q=gl_PointCoord*2.0-1.0;float r=dot(q,q);if(r>1.0)discard;float f=1.0-r;gl_FragColor=vec4(uC*(0.9+0.1*q.y),vA*f*f);}'});
+const smoke=new THREE.Points(smGeo,smMat);smoke.frustumCulled=false;smoke.renderOrder=2;scene.add(smoke);
+let smI=0,slipFx=0,smLive=false;const smAcc=[0,0,0,0];
+function effects(fd){
+ const S=Math.sin(s.psi),C=Math.cos(s.psi),vwx=s.u*S+s.v*C,vwz=s.u*C-s.v*S,hw=SHD[2]/2;let lo=SKN,hi=-1;slipFx=0;
+ W.forEach((w,i)=>{
+  const sl=Math.hypot(w.w*R-(w.vlw||0),w.vtw||0),ld=clamp(w.Fz/(w.f?FZ0F:FZ0R),0,1.4);          // sliding speed of the contact patch (m/s)
+  sprayFrom(i,w,vwx,vwz,fd);
+  const px=s.X+w.x*S+w.y*C,pz=s.Z+w.x*C-w.y*S,h=s.psi+w.steer,lx=Math.cos(h),lz=-Math.sin(h);
+  const a=clamp((sl-2.5)/7,0,1)*ld*0.55;slipFx=Math.max(slipFx,clamp((sl-3)/10,0,1)*Math.min(ld,1));
+  if(a>0.03){const p={x:px,z:pz,lx,lz,a},l=skLast[i],d=l?Math.hypot(px-l.x,pz-l.z):0;
+   if(l&&d<4){if(d>=0.3){const k=skN%SKN;
+     skPos.set([l.x+l.lx*hw,0.012,l.z+l.lz*hw,l.x-l.lx*hw,0.012,l.z-l.lz*hw,px+lx*hw,0.012,pz+lz*hw,px-lx*hw,0.012,pz-lz*hw],k*12);
+     skA.set([l.a,l.a,a,a],k*4);skN++;lo=Math.min(lo,k);hi=Math.max(hi,k);skLast[i]=p;}}
+   else skLast[i]=p;}
+  else skLast[i]=null;
+  if(sl>4&&w.Fz>0){smAcc[i]+=fd*Math.min(60,(sl-4)*6)*ld;
+   while(smAcc[i]>=1){smAcc[i]-=1;const q=sm[smI];smI=(smI+1)%SMN;
+    q.x=px+(Math.random()-0.5)*0.3;q.y=0.15;q.z=pz+(Math.random()-0.5)*0.3;q.vx=vwx*0.25+(Math.random()-0.5)*1.2;q.vy=0.4+Math.random()*0.5;q.vz=vwz*0.25+(Math.random()-0.5)*1.2;
+    q.age=0;q.life=1.8+Math.random()*1.6;q.a0=0.28*clamp(0.3+(sl-4)/10,0,1);q.s0=0.5+Math.random()*0.3;}}
+ });
+ if(hi>=0){const pa=skGeo.attributes.position,aa=skGeo.attributes.aA;pa.updateRange.offset=lo*12;pa.updateRange.count=(hi-lo+1)*12;aa.updateRange.offset=lo*4;aa.updateRange.count=(hi-lo+1)*4;pa.needsUpdate=aa.needsUpdate=true;}
+ const dmp=Math.exp(-1.6*fd);let any=false;
+ for(let j=0;j<SMN;j++){const q=sm[j];
+  if(q.age<q.life){q.age+=fd;q.vx*=dmp;q.vz*=dmp;q.vy=q.vy*dmp+0.25*fd;q.x+=q.vx*fd;q.y+=q.vy*fd;q.z+=q.vz*fd;const t=Math.min(1,q.age/q.life);
+   smP[j*3]=q.x;smP[j*3+1]=q.y;smP[j*3+2]=q.z;smS[j]=q.s0+2.6*t;smA[j]=q.a0*(1-t)*(1-t)*Math.min(1,q.age*6);any=true;}
+  else smA[j]=0;}
+ if(any||smLive){smGeo.attributes.position.needsUpdate=smGeo.attributes.aS.needsUpdate=smGeo.attributes.aA.needsUpdate=true;}smLive=any;
+ smMat.uniforms.uK.value=renderer.domElement.height/(2*Math.tan(cam.fov*Math.PI/360));
+ const lit=0.06+0.78*(1-nightT);{const c=RC.w>0?v=>0.9*Math.pow(v,2.2):v=>v;smMat.uniforms.uC.value.set(c(lit),c(lit),c(lit*1.03));}
+}
+
+// ---------- Render loop ----------
+let camYaw=0,last=performance.now(),acc=0;
+// the screen shows the car interpolated between the last two physics steps (smooth on 90 / 120 / 144 Hz displays)
+const PV={X:0,Z:0,psi:0,roll:0,pitch:0,hz:0,ang:[0,0,0,0],st:[0,0,0,0]},V=JSON.parse(JSON.stringify(PV)),camG={x:0,y:0},pivV=new THREE.Vector3();
+function savePrev(){PV.X=s.X;PV.Z=s.Z;PV.psi=s.psi;PV.roll=s.roll;PV.pitch=s.pitch;PV.hz=s.hz;W.forEach((w,i)=>{PV.ang[i]=w.ang;PV.st[i]=w.steer;});}
+function lerpView(a){const l=(p,c)=>p+(c-p)*a;V.X=l(PV.X,s.X);V.Z=l(PV.Z,s.Z);V.psi=l(PV.psi,s.psi);V.roll=l(PV.roll,s.roll);V.pitch=l(PV.pitch,s.pitch);V.hz=l(PV.hz,s.hz);
+ W.forEach((w,i)=>{V.ang[i]=l(PV.ang[i],w.ang);V.st[i]=l(PV.st[i],w.steer);});}
+const $=id=>document.getElementById(id);
+// ---------- Camera views (visual only; all outside the car) ----------
+const CAMS=['CHASE','FRONT ROLLER','REAR ROLLER','SIDE ROLLER','LOW FRONT 3/4','DRONE','TOP DOWN','ORBIT','TRACK CAM'];
+const CO={yaw:0,pit:0,zm:1};function camReset(){CO.yaw=CO.pit=0;CO.zm=1;}
+let camMode=0,camT=0,camP=new THREE.Vector3(),camFov=60,trk={x:0,z:0,on:false};
+function nextCam(d){camMode=(camMode+d+CAMS.length)%CAMS.length;camP.set(NaN,0,0);trk.on=false;showNote('CAMERA: '+CAMS[camMode]);}
+function updateCamera(fd,sp){
+ camT+=fd;const S=Math.sin(V.psi),C=Math.cos(V.psi),fx=S,fz=C,rx=C,rz=-S,L1=1+sp*0.004; // forward / left (car-left is +x as in the world)
+ const X=V.X,Z=V.Z;let px,py,pz,tx=X,ty=0.7,tz=Z,fov=60,snap=true,up=false;
+ switch(camMode){
+  case 1:px=X+fx*6.2+rx*1.3;pz=Z+fz*6.2+rz*1.3;py=0.62;fov=58;break;                 // front roller: ahead, looking back at the nose
+  case 2:px=X-fx*5.6-rx*1.2;pz=Z-fz*5.6-rz*1.2;py=0.6;fov=58;break;                  // rear roller
+  case 3:px=X+rx*5.4+fx*0.6;pz=Z+rz*5.4+fz*0.6;py=0.5;ty=0.55;fov=52;break;           // side roller at wheel height
+  case 4:px=X+fx*4.2-rx*2.8;pz=Z+fz*4.2-rz*2.8;py=0.38;ty=0.55;fov=72;break;          // low wide front three-quarter
+  case 5:{const a=camT*0.25;px=X-fx*14+Math.sin(a)*7;pz=Z-fz*14+Math.cos(a)*7;py=20;tx=X+fx*sp*0.25;tz=Z+fz*sp*0.25;ty=0;fov=55;snap=false;break;} // drone
+  case 6:px=X-fx*0.01;pz=Z-fz*0.01;py=20+sp*0.2;ty=0;fov=55;up=true;snap=false;break; // straight down, car pointing up the screen
+  case 7:{const a=camT*0.45;px=X+Math.sin(a)*7.5;pz=Z+Math.cos(a)*7.5;py=1.5+Math.sin(camT*0.3)*0.6;fov=55;break;} // slow orbit
+  case 8:{ // tripod ahead of the car, re-planted when passed
+   const rel=trk.on?(trk.x-X)*fx+(trk.z-Z)*fz:0,dist=trk.on?Math.hypot(trk.x-X,trk.z-Z):0;
+   if(!trk.on||rel<-8||dist>75){const ah=26+sp*0.9,sd=(Math.random()<0.5?-1:1)*(5+Math.random()*3);
+    trk.x=clamp(X+fx*ah+rx*sd,-1495,1495);trk.z=clamp(Z+fz*ah+rz*sd,-1495,1495);trk.on=true;}
+   px=trk.x;pz=trk.z;py=1.4;ty=0.8;fov=clamp(62-Math.hypot(trk.x-X,trk.z-Z)*0.9,20,60);break;}
+  default:{const zm=CO.zm,dist=(6.8+sp*0.03)*zm,ang=camYaw+CO.yaw,cp=Math.cos(CO.pit);px=X-Math.sin(ang)*dist*cp;pz=Z-Math.cos(ang)*dist*cp;ty=1.1;py=ty+(1.3+sp*0.01)*zm+dist*Math.sin(CO.pit);tx=X+Math.sin(camYaw)*3;tz=Z+Math.cos(camYaw)*3;fov=60+sp*0.25;}
+ }
+ // chase view: the camera sits back under acceleration, swings out in corners and picks up a faint shake with speed and tyre slip
+ camG.x+=(s.axp-camG.x)*(1-Math.exp(-fd*4));camG.y+=(s.ayp-camG.y)*(1-Math.exp(-fd*4));
+ if(camMode===0){px-=fx*camG.x*0.035+rx*camG.y*0.03;pz-=fz*camG.x*0.035+rz*camG.y*0.03;
+  const sh=Math.min(sp/45,1.4)*0.006+slipFx*0.012;py+=sh*(Math.sin(camT*31)+0.6*Math.sin(camT*47+1.3));px+=sh*0.6*Math.sin(camT*27+0.7);}
+ px=clamp(px,-1497,1497);pz=clamp(pz,-1497,1497);
+  if(isNaN(camP.x)){camP.set(px,py,pz);}
+ else if(snap)camP.set(px,py,pz);else camP.lerp(new THREE.Vector3(px,py,pz),1-Math.exp(-fd*5));
+ cam.up.set(up?S:0,up?0:1,up?C:0);cam.position.copy(camP);cam.lookAt(tx,ty,tz);
+ camFov+=(fov-camFov)*(1-Math.exp(-fd*6));cam.fov=camFov;cam.updateProjectionMatrix();
+}
+// chase camera: drag = orbit (pan), wheel / pinch = zoom, V or double-click / double-tap = reset
+(function(){const el=renderer.domElement,P=new Map();let pd=0,tapT=0,moved=0;
+ el.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;try{el.setPointerCapture(e.pointerId);}catch(_){}
+  if(P.size===2){const a=[...P.values()];pd=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}});
+ el.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);if(camMode!==0||RC.on)return;
+  if(P.size===1){CO.yaw-=dx*0.006;CO.pit=clamp(CO.pit+dy*0.004,-0.2,1.25);}
+  else if(P.size===2){const a=[...P.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pd>0&&d>0)CO.zm=clamp(CO.zm*pd/d,0.45,4.5);pd=d;}});
+ const up=e=>{if(P.has(e.pointerId)){if(P.size===1&&moved<8){const n=performance.now();if(n-tapT<320)camReset();tapT=n;}P.delete(e.pointerId);pd=0;}};
+ el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+ el.addEventListener('wheel',e=>{if(camMode!==0||RC.on)return;e.preventDefault();CO.zm=clamp(CO.zm*Math.exp(e.deltaY*0.0012),0.45,4.5);},{passive:false});
+})();
+function draw(fd){
+ car.position.set(V.X,0,V.Z);car.rotation.y=V.psi;
+ // body: heave plus roll / pitch about the roll axis (roll-centre height), not about the ground
+ {const hp=(HRCF*B_+HRCR*A_)/L;body.rotation.set(V.pitch,0,V.roll);pivV.set(0,hp,0).applyEuler(body.rotation);body.position.set(-pivV.x,hp-pivV.y+V.hz,-pivV.z);}
+ W.forEach((w,i)=>{const aw=activeWheels[i];aw.g.rotation.y=V.st[i];if(aw.axis)aw.sp.quaternion.setFromAxisAngle(aw.axis,V.ang[i]);else aw.sp.rotation.x=V.ang[i];
+  const p=aw.g.position;wheelAO[i].position.set(p.x,0.017,p.z);});
+ mTail.emissiveIntensity=(s.ped>0.05?1:0.15)+(s.lights?0.35:0);mHead.emissiveIntensity=s.lights?1.2:0;
+ const sp=Math.hypot(s.u,s.v);
+ let d=V.psi-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));camYaw+=d*(1-Math.exp(-fd*3));
+ updateCamera(fd,sp);RC.camera(fd,acc/DT); // the original camera always runs; Realistic Cam only overrides the finished pose
+ { // sun follows the car; its shadow window is snapped to the shadow-map texel grid so shadow edges do not shimmer
+  const f=SUN_DIR.clone().negate(),r=new THREE.Vector3().crossVectors(f,new THREE.Vector3(0,1,0)).normalize(),u=new THREE.Vector3().crossVectors(r,f),ts=32/sun.shadow.mapSize.x,
+   T=new THREE.Vector3(V.X,0,V.Z),a=T.dot(r),b=T.dot(u);
+  T.addScaledVector(r,Math.round(a/ts)*ts-a).addScaledVector(u,Math.round(b/ts)*ts-b);
+  sun.target.position.copy(T);sun.position.copy(T).addScaledVector(SUN_DIR,70);}
+ timeOfDay(fd);beam(fd);a4Lighting(fd);updateGlows();effects(fd);worldFrame(fd);
+ $('spd').textContent=Math.round(Math.abs(s.u)*3.6);$('mph').textContent=Math.round(Math.abs(s.u)*2.23694);
+ $('g').textContent=(s.gear<0?'R':s.gear===0?'N':s.gear)+(s.auto?' A':' M');
+ $('rpm').style.width=clamp(s.rpm/RMAX,0,1)*100+'%';
+ $('mode').textContent=MODE_NAME[modeI];$('tcs').textContent=tcOn?'':'TC OFF';
+ if(RC.w>0)RC.render(fd);else renderer.render(scene,cam);
+ reflFrame++;if(GFX.reflEvery&&reflFrame%GFX.reflEvery===0)updateRefl();
+}
+function loop(t){requestAnimationFrame(loop);const fd=Math.min((t-last)/1000,0.05);last=t;acc+=fd;
+ while(acc>=DT){savePrev();step(DT);RC.step(DT);acc-=DT;}lerpView(acc/DT);draw(fd);}
+initWorld();RC.init();skyTo(TOD[todI],true);applyTod();
+requestAnimationFrame(loop);
+
+// ---------- Touch controls (iOS / touch screens) ----------
+// Buttons simply dispatch the same keydown/keyup events as the keyboard, so the driving code is untouched.
+(function(){
+ const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0||(matchMedia&&matchMedia('(pointer:coarse)').matches);
+ if(!isTouch)return;
+ document.body.classList.add('touch');
+ const fire=(type,code,shiftKey=false)=>window.dispatchEvent(new KeyboardEvent(type,{code,key:code,shiftKey,bubbles:true,cancelable:true}));
+ document.querySelectorAll('#touch .b').forEach(b=>{
+  if(b.hasAttribute('data-tilt')||b.hasAttribute('data-pedal'))return;
+  const code=b.dataset.k,hold=b.hasAttribute('data-hold'),sh=b.hasAttribute('data-shift');let active=null;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(active!==null)return;active=e.pointerId;
+   try{b.setPointerCapture(e.pointerId);}catch(_){}
+   b.classList.add('on');fire('keydown',code,sh);
+   if(!hold)setTimeout(()=>{fire('keyup',code);b.classList.remove('on');},60);});
+  const release=e=>{if(e.pointerId!==active)return;active=null;b.classList.remove('on');if(hold)fire('keyup',code);};
+  b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('lostpointercapture',release);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+ });
+ // tilt to steer: turn the phone like a steering wheel (landscape either way up); left / right buttons hide while it is on
+ {const btn=document.getElementById('tTilt');let got=0,listening=false;
+  const onOri=e=>{if(e.beta==null||e.gamma==null)return;got++;
+   const r=Math.PI/180,b=e.beta*r,g=e.gamma*r,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b); // world-up expressed in device axes
+   const a=((screen.orientation&&screen.orientation.angle)!=null?screen.orientation.angle:(window.orientation||0)+360)%360;
+   const phi=a===90?Math.atan2(uy,ux):a===270?Math.atan2(-uy,-ux):a===180?Math.atan2(ux,-uy):Math.atan2(-ux,uy); // clockwise wheel angle
+   let x=-phi/0.6;const dz=0.035;x=Math.abs(x)<dz?0:(x-Math.sign(x)*dz)/(1-dz);x=clamp(x,-1,1);tilt.v=Math.sign(x)*Math.pow(Math.abs(x),1.25);};
+  const setOn=on=>{tilt.on=on;tilt.v=0;btn.classList.toggle('on',on);document.body.classList.toggle('tilt',on);showNote(on?'Tilt to steer ON - turn the phone like a wheel':'Tilt to steer off');};
+  btn.addEventListener('click',async()=>{
+   if(tilt.on){setOn(false);return;}
+   let denied=false;
+   try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')denied=true;}}catch(_){} // some browsers throw here but still deliver data, so carry on and let the sensor check decide
+   if(denied){showNote('Tilt permission denied - allow Motion & Orientation for this site in the browser settings');return;}
+   if(!listening){addEventListener('deviceorientation',onOri);listening=true;}
+   got=0;setOn(true);
+   setTimeout(()=>{if(tilt.on&&!got){setOn(false);showNote('No tilt data - allow Motion & Orientation access (iPhone: Settings > Safari) and use https');}},1500);});}
+ // GAS / BRAKE sliders: press = pedal at the finger height (bottom 0 % .. top 100 %), slide down to ease off, release = off
+ document.querySelectorAll('#touch .b[data-pedal]').forEach(el=>{const key=el.dataset.pedal,code=el.dataset.k,fill=el.querySelector('i');let pid=null;
+  const set=y=>{const r=el.getBoundingClientRect(),v=Math.min(1,Math.max(0,1-(y-r.top)/r.height));touchPed[key]=v;fill.style.height=v*100+'%';};
+  const end=e=>{if(e.pointerId!==pid)return;pid=null;touchPed[key]=0;fill.style.height='0';el.classList.remove('on');fire('keyup',code);};
+  el.addEventListener('pointerdown',e=>{e.preventDefault();if(pid!==null)return;pid=e.pointerId;try{el.setPointerCapture(pid);}catch(_){}el.classList.add('on');set(e.clientY);fire('keydown',code);});
+  el.addEventListener('pointermove',e=>{if(e.pointerId===pid)set(e.clientY);});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,end));el.addEventListener('contextmenu',e=>e.preventDefault());});
+ // stop iOS scrolling / pinch-zooming / double-tap zooming the page while driving
+ document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+ ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
+ // release everything if the app is backgrounded mid-press
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)document.querySelectorAll('#touch .b[data-hold],#touch .b[data-pedal]').forEach(b=>fire('keyup',b.dataset.k));});
+})();
+</script></body></html>
